@@ -510,6 +510,20 @@ export default {
         if (!token || !(await safeEqual(token, env.INGEST_TOKEN))) return text('Forbidden', 403);
         return await apiDocUpload(request, env);
       }
+      // Employer-reply scanner: move an applied job forward (oa/interview) or to rejected, with a note. Never moves backward.
+      if (path === BASE + '/api/ingest/outcome') {
+        if (request.method !== 'POST') return text('Method not allowed', 405);
+        const auth = request.headers.get('Authorization') || '';
+        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+        if (!token || !(await safeEqual(token, env.INGEST_TOKEN))) return text('Forbidden', 403);
+        let b; try { b = await request.json(); } catch { return json({ error: 'bad json' }, 400); }
+        const from = { oa: ['applied'], interview: ['applied', 'oa'], rejected: ['applied', 'oa', 'interview'] }[b.status];
+        if (!from || !/^[0-9a-f]{16}$/.test(b.id || '')) return json({ error: 'need id and status oa|interview|rejected' }, 400);
+        const note = '[email ' + new Date().toISOString().slice(0, 10) + '] ' + String(b.note || '').slice(0, 500);
+        const res = await env.DB.prepare(`UPDATE jobs SET status = ?, notes = TRIM(COALESCE(notes, '') || CASE WHEN notes IS NULL OR notes = '' THEN '' ELSE ' | ' END || ?), updated_at = ?
+            WHERE id = ? AND status IN (${from.map(() => '?').join(',')})`).bind(b.status, note, new Date().toISOString(), b.id, ...from).run();
+        return json({ ok: true, changed: res.meta.changes });
+      }
       // Pipeline gatekeeper: mark a job skipped/closed with the reason. Only touches untouched jobs (new/saved, unclaimed).
       if (path === BASE + '/api/ingest/verdict') {
         if (request.method !== 'POST') return text('Method not allowed', 405);
