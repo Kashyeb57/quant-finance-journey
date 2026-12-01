@@ -24,7 +24,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   resume      TEXT,
   my_deadline TEXT,
   notes       TEXT,
-  updated_at  TEXT
+  updated_at  TEXT,
+  claimed_by  TEXT,
+  claimed_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_status  ON jobs(status);
 CREATE INDEX IF NOT EXISTS jobs_score   ON jobs(score DESC);

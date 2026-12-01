@@ -22,6 +22,7 @@ const COOKIE = 'chk_s';
 const SESSION_DAYS = 7;
 const MAX_FAILS = 5;
 const FAIL_WINDOW_MS = 15 * 60 * 1000;
+const CLAIMERS = ['Claude', 'Claude Code', 'Codex', 'Antigravity', 'Muse', 'Gemini', 'ChatGPT', 'Claude Duet', 'Joyeb'];
 const STATUSES = ['new', 'saved', 'preparing', 'applied', 'oa', 'interview', 'offer', 'rejected', 'skipped', 'closed'];
 const AUTH_FLAGS = ['excluded', 'risk', 'ok', 'unknown'];
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -374,7 +375,7 @@ async function apiJobs(env, url) {
   const offset = Math.max(Number(p.get('offset')) || 0, 0);
   const [rows, total, counts, week] = await env.DB.batch([
     env.DB.prepare(`SELECT id, url, company, title, location, category, deadline, pay, intl, score, source, found_at,
-                           cpt, opt, auth_quote, status, applied_on, resume, my_deadline, notes, updated_at,
+                           cpt, opt, auth_quote, status, applied_on, resume, my_deadline, notes, updated_at, claimed_by, claimed_at,
                            (SELECT json_group_array(json_object('id', d.id, 'kind', d.kind, 'name', d.name))
                               FROM docs d WHERE d.job_id = jobs.id) AS docs
                     FROM jobs ${sql} ORDER BY ${order} LIMIT ? OFFSET ?`).bind(...args, limit, offset),
@@ -394,6 +395,8 @@ function readPatch(body) {
   }
   if ('resume' in body) set.resume = str(body.resume, 160);
   if ('notes' in body) set.notes = str(body.notes, 2000);
+  // Claim: which AI (or Joyeb) is applying, so two never work the same job. null releases it.
+  if ('claimed_by' in body) { const who = body.claimed_by ? str(body.claimed_by, 40) : null; if (who !== null && !CLAIMERS.includes(who)) return null; set.claimed_by = who; set.claimed_at = who ? new Date().toISOString() : null; }
   return Object.keys(set).length ? set : null;
 }
 
@@ -507,7 +510,43 @@ export default {
         if (!token || !(await safeEqual(token, env.INGEST_TOKEN))) return text('Forbidden', 403);
         return await apiDocUpload(request, env);
       }
-      if (path === BASE + '/login') return await handleLogin(request, env, url);
+      // Pipeline gatekeeper: mark a job skipped/closed with the reason. Only touches untouched jobs (new/saved, unclaimed).
+      if (path === BASE + '/api/ingest/verdict') {
+        if (request.method !== 'POST') return text('Method not allowed', 405);
+        const auth = request.headers.get('Authorization') || '';
+        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+        if (!token || !(await safeEqual(token, env.INGEST_TOKEN))) return text('Forbidden', 403);
+        let b; try { b = await request.json(); } catch { return json({ error: 'bad json' }, 400); }
+        if (!['skipped', 'closed'].includes(b.status)) return json({ error: 'status must be skipped or closed' }, 400);
+        let id = /^[0-9a-f]{16}$/.test(String(b.job || '')) ? b.job : null;
+        if (!id) { const u = cleanUrl(b.url); if (!u) return json({ error: 'give job or url' }, 400); id = (await sha256hex(u)).slice(0, 16); }
+        const note = str('[pipeline ' + chicagoDay() + '] ' + String(b.note || ''), 400);
+        const res = await env.DB.prepare(`UPDATE jobs SET status = ?, notes = TRIM(COALESCE(notes, '') || char(10) || ?), updated_at = ?
+            WHERE id = ? AND status IN ('new','saved') AND claimed_by IS NULL`).bind(b.status, note, new Date().toISOString(), id).run();
+        return json({ ok: true, id, changed: res.meta.changes });
+      }      // Pipeline read-only: jobs with a ready packet (tailored resume uploaded), not applied/closed and not claimed.
+      if (path === BASE + '/api/ingest/ready') {
+        if (request.method !== 'GET') return text('Method not allowed', 405);
+        const auth = request.headers.get('Authorization') || '';
+        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+        if (!token || !(await safeEqual(token, env.INGEST_TOKEN))) return text('Forbidden', 403);
+        const rows = (await env.DB.prepare(`SELECT j.id, j.company, j.title, j.score, j.url,
+            (SELECT d.id FROM docs d WHERE d.job_id = j.id AND d.kind = 'resume' ORDER BY d.created_at DESC LIMIT 1) AS resume_doc,
+            EXISTS (SELECT 1 FROM docs d WHERE d.job_id = j.id AND d.name LIKE 'CHECK_ELIGIBILITY%') AS check_elig
+          FROM jobs j
+          WHERE j.status IN ('new','saved','preparing') AND j.claimed_by IS NULL
+            AND EXISTS (SELECT 1 FROM docs d WHERE d.job_id = j.id AND d.kind = 'resume')
+          ORDER BY j.score DESC, j.company`).all()).results;
+        return json({ jobs: rows });
+      }      // Pipeline read-only: ids, company and title of jobs Joyeb already handled, so the pipeline never re-prepares them.
+      if (path === BASE + '/api/ingest/handled') {
+        if (request.method !== 'GET') return text('Method not allowed', 405);
+        const auth = request.headers.get('Authorization') || '';
+        const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+        if (!token || !(await safeEqual(token, env.INGEST_TOKEN))) return text('Forbidden', 403);
+        const rows = (await env.DB.prepare("SELECT id, company, title, status FROM jobs WHERE status IN ('applied','oa','interview','offer','rejected','skipped','closed') OR claimed_by IS NOT NULL").all()).results;
+        return json({ jobs: rows });
+      }      if (path === BASE + '/login') return await handleLogin(request, env, url);
       if (path === BASE + '/logout') return handleLogout(request, url);
 
       const authed = await validSession(request, env);
@@ -621,9 +660,24 @@ const state = { rows: [], total: 0, offset: 0, selected: new Map(), queue: [], q
 const docUrl = id => '/checker/api/docs/' + id;
 function docsOf(r) { try { return JSON.parse(r.docs || '[]'); } catch { return []; } }
 const KIND_LABEL = { resume: 'Resume', scorecard: 'Scorecard', other: 'File' };
+const CLAIMERS = ${JSON.stringify(CLAIMERS)};
+function docLabel(d) { if (d.kind === 'other' && /^answers\\.md$/i.test(d.name)) return 'Answers'; if (d.kind === 'scorecard') return /review\\.md$/i.test(d.name) ? 'Layer 2' : 'Layer 1'; if (d.kind === 'other' && /checker-ready/i.test(d.name)) return 'Ready note'; if (d.kind === 'other' && /^CHECK_ELIGIBILITY/i.test(d.name)) return 'CHECK ELIGIBILITY'; if (d.kind === 'other' && /^ELIGIBILITY/i.test(d.name)) return 'Eligibility'; return KIND_LABEL[d.kind] || d.kind; }
+function claimBox(r) {
+  const box = el('div', { class: 'docs' });
+  if (docsOf(r).some(d => d.kind === 'resume')) box.append(el('b', { text: 'Packet ready  ' }));
+  if (r.claimed_by) {
+    box.append(el('b', { text: 'Claimed by ' + r.claimed_by + '  ' }));
+    box.append(el('button', { text: 'Release', onclick: () => patch(r, { claimed_by: null }) }));
+  } else {
+    const s = el('select'); s.append(el('option', { value: '', text: 'Claim as...' })); for (const c of CLAIMERS) s.append(el('option', { value: c, text: c }));
+    s.addEventListener('change', () => { if (s.value) patch(r, { claimed_by: s.value }); });
+    box.append(s);
+  }
+  return box;
+}
 function docLinks(r) {
   const box = el('div', { class: 'docs' });
-  for (const d of docsOf(r)) box.append(el('a', { href: docUrl(d.id), target: '_blank', rel: 'noopener', text: KIND_LABEL[d.kind] || d.kind, title: d.name }));
+  for (const d of docsOf(r)) box.append(el('a', { href: docUrl(d.id), target: '_blank', rel: 'noopener', text: docLabel(d), title: d.name }));
   const b = state.bases[baseResume(r)];
   if (b) box.append(el('a', { href: docUrl(b), target: '_blank', rel: 'noopener', text: 'Base PDF', title: baseResume(r) + ' base resume' }));
   return box;
@@ -726,7 +780,7 @@ function renderRows() {
       el('td', {}, cb),
       el('td', { text: r.score === null ? '-' : String(r.score) }),
       el('td', {}, el('div', { class: 'co', text: r.company }), el('div', { text: r.title }),
-        el('div', { class: 'mut', text: [r.location, r.pay, r.source].filter(Boolean).join(' | ') }), docLinks(r)),
+        el('div', { class: 'mut', text: [r.location, r.pay, r.source].filter(Boolean).join(' | ') }), docLinks(r), claimBox(r)),
       el('td', { class: 'mut', text: r.category + ' / ' + baseResume(r) }),
       el('td', { class: 'mut', text: (r.found_at || '').slice(0, 10) }),
       el('td', {}, deadlineCell(r)),
