@@ -546,7 +546,8 @@ export default {
         if (!token || !(await safeEqual(token, env.INGEST_TOKEN))) return text('Forbidden', 403);
         const rows = (await env.DB.prepare(`SELECT j.id, j.company, j.title, j.score, j.url, CASE WHEN j.source LIKE 'list:%' THEN NULL ELSE j.deadline END AS deadline,
             (SELECT d.id FROM docs d WHERE d.job_id = j.id AND d.kind = 'resume' ORDER BY d.created_at DESC LIMIT 1) AS resume_doc,
-            EXISTS (SELECT 1 FROM docs d WHERE d.job_id = j.id AND d.name LIKE 'CHECK_ELIGIBILITY%') AS check_elig
+            EXISTS (SELECT 1 FROM docs d WHERE d.job_id = j.id AND d.name LIKE 'CHECK_ELIGIBILITY%') AS check_elig,
+            EXISTS (SELECT 1 FROM docs d WHERE d.job_id = j.id AND d.name LIKE 'BASE_RESUME%') AS base_resume
           FROM jobs j
           WHERE j.status IN ('new','saved','preparing') AND j.claimed_by IS NULL
             AND EXISTS (SELECT 1 FROM docs d WHERE d.job_id = j.id AND d.kind = 'resume')
