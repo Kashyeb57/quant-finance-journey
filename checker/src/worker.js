@@ -544,7 +544,7 @@ export default {
         const auth = request.headers.get('Authorization') || '';
         const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
         if (!token || !(await safeEqual(token, env.INGEST_TOKEN))) return text('Forbidden', 403);
-        const rows = (await env.DB.prepare(`SELECT j.id, j.company, j.title, j.score, j.url, CASE WHEN j.source LIKE 'list:%' THEN NULL ELSE j.deadline END AS deadline,
+        const rows = (await env.DB.prepare(`SELECT j.id, j.company, j.title, j.score, j.url, CASE WHEN j.source LIKE 'list:%' OR CAST(ROUND(julianday(substr(j.deadline, 1, 10)) - julianday(substr(j.found_at, 1, 10))) AS INTEGER) IN (30, 365, 366) THEN NULL ELSE j.deadline END AS deadline,
             (SELECT d.id FROM docs d WHERE d.job_id = j.id AND d.kind = 'resume' ORDER BY d.created_at DESC LIMIT 1) AS resume_doc,
             EXISTS (SELECT 1 FROM docs d WHERE d.job_id = j.id AND d.name LIKE 'CHECK_ELIGIBILITY%') AS check_elig,
             EXISTS (SELECT 1 FROM docs d WHERE d.job_id = j.id AND d.name LIKE 'BASE_RESUME%') AS base_resume
