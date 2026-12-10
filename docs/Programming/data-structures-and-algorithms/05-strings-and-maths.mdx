@@ -1,0 +1,263 @@
+---
+title: "5. Strings and Maths"
+sidebar_position: 5
+description: Character arrays and std::string, palindromes, reversing words, permutation in a string, string compression, Euclid's GCD, the sieve of Eratosthenes, digit tricks and modular arithmetic.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Strings and Maths
+
+<LecturePlayer from={29} to={34} />
+
+## Character arrays and `std::string`
+
+A C-style string is a `char` array that ends with the null character `'\0'`, which is how
+functions know where the text stops. `std::string` manages its own memory and length, and is what
+you should use in practice.
+
+```cpp
+#include <iostream>
+#include <string>
+#include <cstring>
+using namespace std;
+
+int main() {
+    char word[10] = "hello";          // 5 letters + '\0'
+    cout << strlen(word) << endl;     // 5
+
+    string s = "data";
+    s += " science";                  // concatenation
+    cout << s.size() << " " << s[0] << " " << s.substr(5, 3) << endl;   // 12 d sci
+    cout << s.find("sci") << endl;    // 5 (string::npos if absent)
+
+    string line;
+    getline(cin, line);               // reads a whole line, spaces included (cin >> stops at a space)
+
+    for (char c : s) cout << (char)toupper(c);
+    cout << endl;
+    return 0;
+}
+```
+
+Characters are small integers, so `c - 'a'` is a letter's position in the alphabet and
+`c - '0'` turns a digit character into its value.
+
+## Valid palindrome
+
+Check whether a string reads the same both ways, ignoring case and anything that is not a letter
+or digit. Two pointers from the ends, skipping the characters that do not count.
+
+```cpp
+#include <string>
+#include <cctype>
+using namespace std;
+
+bool isPalindrome(const string& s) {
+    int i = 0, j = (int)s.size() - 1;
+    while (i < j) {
+        if (!isalnum((unsigned char)s[i])) { i++; continue; }
+        if (!isalnum((unsigned char)s[j])) { j--; continue; }
+        if (tolower((unsigned char)s[i]) != tolower((unsigned char)s[j])) return false;
+        i++; j--;
+    }
+    return true;
+}
+// "A man, a plan, a canal: Panama" -> true
+```
+
+## Remove all occurrences of a substring
+
+```cpp
+#include <string>
+using namespace std;
+
+string removeOccurrences(string s, const string& part) {
+    size_t pos;
+    while ((pos = s.find(part)) != string::npos) s.erase(pos, part.size());
+    return s;
+}
+// ("daabcbaabcbc", "abc") -> "dab"
+```
+
+## Reverse the words in a sentence
+
+Reverse the whole string, then reverse each word back. Extra spaces are collapsed.
+
+```cpp
+#include <string>
+#include <algorithm>
+using namespace std;
+
+string reverseWords(string s) {
+    reverse(s.begin(), s.end());
+    string out;
+    for (int i = 0; i < (int)s.size(); i++) {
+        if (s[i] == ' ') continue;
+        string word;
+        while (i < (int)s.size() && s[i] != ' ') word += s[i++];
+        reverse(word.begin(), word.end());
+        if (!out.empty()) out += ' ';
+        out += word;
+    }
+    return out;
+}
+// "  the sky   is blue " -> "blue is sky the"
+```
+
+## Permutation in a string
+
+Does `s2` contain some rearrangement of `s1`? A rearrangement has the same letter counts, so slide
+a window of length `s1.size()` across `s2` and compare count arrays.
+
+```cpp
+#include <string>
+#include <vector>
+using namespace std;
+
+bool checkInclusion(const string& s1, const string& s2) {
+    int k = s1.size();
+    if (k > (int)s2.size()) return false;
+    vector<int> need(26, 0), window(26, 0);
+    for (char c : s1) need[c - 'a']++;
+    for (int i = 0; i < (int)s2.size(); i++) {
+        window[s2[i] - 'a']++;
+        if (i >= k) window[s2[i - k] - 'a']--;   // drop the letter that left the window
+        if (window == need) return true;
+    }
+    return false;
+}
+// ("ab", "eidbaooo") -> true ("ba")
+```
+
+Comparing two 26-element arrays is constant work, so the whole scan is O(n).
+
+## String compression
+
+Replace each run of a repeated character with the character and the run length, in place:
+`{'a','a','b','b','c','c','c'}` becomes `{'a','2','b','2','c','3'}`. Return the new length.
+
+```cpp
+#include <vector>
+#include <string>
+using namespace std;
+
+int compress(vector<char>& chars) {
+    int write = 0, n = chars.size();
+    for (int i = 0; i < n;) {
+        char c = chars[i];
+        int run = 0;
+        while (i < n && chars[i] == c) { i++; run++; }
+        chars[write++] = c;
+        if (run > 1)
+            for (char d : to_string(run)) chars[write++] = d;
+    }
+    return write;
+}
+```
+
+## Greatest common divisor (Euclid)
+
+`gcd(a, b) = gcd(b, a % b)`: any number that divides both `a` and `b` also divides `a % b`.
+The numbers shrink fast, so this runs in O(log(min(a, b))).
+
+```cpp
+int gcd(int a, int b) {
+    while (b != 0) {
+        int r = a % b;
+        a = b;
+        b = r;
+    }
+    return a;
+}
+
+long long lcm(long long a, long long b) { return a / gcd(a, b) * b; }   // divide first to avoid overflow
+```
+
+C++17 also provides `std::gcd` and `std::lcm` in `<numeric>`.
+
+## Counting primes (sieve of Eratosthenes)
+
+Testing each number up to `n` by trial division costs O(n sqrt(n)). The sieve instead crosses out
+multiples: start from 2, and for each number still unmarked, mark all its multiples as composite.
+Start marking at `i * i`, because smaller multiples were already marked by a smaller factor.
+
+```cpp
+#include <vector>
+using namespace std;
+
+int countPrimes(int n) {          // primes strictly less than n
+    if (n < 3) return 0;
+    vector<bool> isPrime(n, true);
+    isPrime[0] = isPrime[1] = false;
+    for (long long i = 2; i * i < n; i++)
+        if (isPrime[i])
+            for (long long j = i * i; j < n; j += i) isPrime[j] = false;
+    int count = 0;
+    for (int i = 2; i < n; i++) count += isPrime[i];
+    return count;
+}
+// countPrimes(10) -> 4 (2, 3, 5, 7)
+```
+
+Time O(n log log n), which is close to linear.
+
+## Digit tricks
+
+`n % 10` is the last digit and `n / 10` drops it. Together they let you walk through a number's
+digits.
+
+```cpp
+int reverseNumber(int n) {
+    long long rev = 0;
+    while (n != 0) {
+        rev = rev * 10 + n % 10;
+        n /= 10;
+    }
+    return (rev > 2147483647 || rev < -2147483648LL) ? 0 : (int)rev;   // 0 on overflow
+}
+
+bool isArmstrong(int n) {          // 153 = 1^3 + 5^3 + 3^3
+    int digits = 0, sum = 0;
+    for (int t = n; t > 0; t /= 10) digits++;
+    for (int t = n; t > 0; t /= 10) {
+        int d = t % 10, p = 1;
+        for (int k = 0; k < digits; k++) p *= d;
+        sum += p;
+    }
+    return sum == n;
+}
+```
+
+## Modular arithmetic and fast power
+
+Answers that would overflow are often asked "modulo 10^9 + 7". The rules that keep numbers small:
+
+- `(a + b) % m = ((a % m) + (b % m)) % m`
+- `(a * b) % m = ((a % m) * (b % m)) % m`
+- For subtraction, add `m` before taking the remainder so the result stays non-negative.
+
+Computing `x^n` by multiplying `n` times is O(n). **Binary exponentiation** squares instead:
+`x^13 = x^8 * x^4 * x^1`, following the bits of 13 (`1101`). That is O(log n).
+
+```cpp
+long long power(long long x, long long n, long long mod) {
+    long long result = 1;
+    x %= mod;
+    while (n > 0) {
+        if (n & 1) result = result * x % mod;   // this bit of n is set
+        x = x * x % mod;                        // x, x^2, x^4, x^8, ...
+        n >>= 1;
+    }
+    return result;
+}
+// power(2, 10, 1000000007) -> 1024
+```
+
+## Practice
+
+1. Check whether two strings are anagrams.
+2. Find the first non-repeating character in a string.
+3. Longest common prefix of an array of strings.
+4. Check whether a number is a perfect number (equal to the sum of its proper divisors).
+5. Compute `nCr % p` for a prime `p` using factorials and Fermat's little theorem.

@@ -1,6 +1,9 @@
-/* Tutorial Hub — roadmap-style subject cards with topic links */
+/* Tutorial Hub — a 3D ")" console: subjects inside the curve (left of the arc), the active
+   subject's topics riding the arc on its right.
+   Geometry (R = 300, CX = 30, H = 600) is shared with index.jsx. */
 
 .wrap {
+  --accent: var(--ifm-color-primary);
   max-width: 1180px;
   margin: 0 auto;
   padding: 1.5rem 1rem 4rem;
@@ -12,72 +15,200 @@
   margin: 0 auto 2rem;
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-.card {
-  border: 1px solid var(--ifm-color-emphasis-200);
-  border-top: 4px solid var(--field);
-  border-radius: 12px;
-  background: var(--ifm-background-surface-color);
-  padding: 1rem 1.1rem 1.2rem;
-}
-.cardTitle {
-  font-size: 1.3rem;
-  font-weight: 800;
-  margin-bottom: 0.3rem;
-  color: var(--field);
-}
-.blurb {
-  font-size: 0.82rem;
-  color: var(--ifm-color-emphasis-700);
-  line-height: 1.35;
-  margin-bottom: 0.8rem;
-  padding-bottom: 0.7rem;
-  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+.stage {
+  --px: 0;                                      /* pointer position, -0.5..0.5 (set from JS) */
+  --py: 0;
+  /* the arc is an ellipse: x radius scales with --kx (narrow on phones), y radius stays tall */
+  --kx: 1;
+  --cx: calc(30px * var(--kx));                 /* arc centre x; matches CX = 30 in index.jsx */
+  --Rx: calc(300px * var(--kx));
+  --Ry: 300px;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
-.list { list-style: none; margin: 0; padding: 0; }
-.item { margin: 0; }
-.link {
+/* ---------- subjects: inside the curve, just left of the arc ---------- */
+.subjects {
+  position: absolute;
+  left: 44px;
+  top: 50%;
+  width: 236px;                                 /* stays inside the arc (R 300) at the top/bottom rows */
+  transform: translateY(-50%) translateZ(16px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  pointer-events: auto;
+}
+.subject {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--tx-faint, var(--ifm-color-emphasis-500));
+  transition: color 0.2s, background 0.2s;
+}
+.subject:hover { color: var(--tx-primary, var(--ifm-font-color-base)); }
+.subject:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.subjectNum {
+  font-family: var(--ff-mono, var(--ifm-font-family-monospace));
+  font-size: 0.7rem;
+  color: var(--tx-muted, var(--ifm-color-emphasis-600));
+}
+.subjectName {
+  flex: 1;
+  font-family: var(--ff-display, inherit);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition: transform 0.3s var(--ease-out, ease-out);
+  transform-origin: left center;
+}
+.subjectCount {
+  font-family: var(--ff-mono, var(--ifm-font-family-monospace));
+  font-size: 0.68rem;
+  color: var(--tx-muted, var(--ifm-color-emphasis-600));
+}
+.subject[aria-selected='true'] { color: var(--accent); }
+.subject[aria-selected='true'] .subjectName { transform: scale(1.08); }
+/* a short beam from the active subject toward the arc */
+.subject[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: -1.1rem;
+  top: 50%;
+  width: 1.1rem;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+
+/* ---------- the 3D console (right) ---------- */
+.scene {
+  position: relative;
+  height: calc(600px * var(--s, 1));
+  perspective: 1200px;
+  perspective-origin: 20% 50%;
+}
+.sway,
+.rig {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;                         /* the tilted plane would otherwise swallow clicks */
+}
+/* a slow idle drift, so the console never looks frozen */
+.sway { animation: sway 11s ease-in-out infinite alternate; }
+@keyframes sway {
+  from { transform: rotateY(-1.5deg) rotateX(0.8deg); }
+  to { transform: rotateY(1.5deg) rotateX(-0.8deg); }
+}
+/* turned toward the viewer like a desk console; leans with the pointer */
+.rig {
+  transform-origin: 30px 50%;
+  transform: translateX(var(--shift, 0px)) scale(var(--s, 1))
+    rotateY(calc(var(--tilt, -18deg) + var(--px) * 16deg)) rotateX(calc(var(--py) * -10deg));
+  transition: transform 0.5s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.arcSvg {
+  position: absolute;
+  left: 0;
+  top: calc(50% - var(--Ry));                   /* centred, so the scene can shrink with --s */
+  height: calc(var(--Ry) * 2);
+  width: calc(350px * var(--kx));               /* viewBox is 350 wide; stretched into an ellipse */
+  overflow: visible;
+  pointer-events: none;
+}
+.arcLine {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;            /* stays 2px even when the svg is stretched */
+  opacity: 0.85;
+  stroke-dasharray: 800;
+  animation: draw 1.2s var(--ease-out, ease-out) both;
+}
+@keyframes draw { from { stroke-dashoffset: 800; } }
+
+.topics { list-style: none; margin: 0; padding: 0; }
+/* preserve-3d keeps the cards' Z depth, but also makes each element a containing block,
+   so the list and its items must span the whole console for top: 50% to stay on the arc. */
+.panel,
+.topics,
+.topics li { position: absolute; inset: 0; margin: 0; transform-style: preserve-3d; }
+
+/* Each topic's left-centre sits on the arc at angle --a (the counter-rotation keeps it upright);
+   its card floats above the console in Z and lifts further on hover. */
+.topic {
+  --a: calc(var(--i) * var(--step, 14deg));     /* --i = offset from the middle topic */
+  position: absolute;
+  left: var(--cx);
+  top: 50%;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  /* left-centre sits on the ellipse at angle --a */
+  transform: translate(calc(var(--Rx) * cos(var(--a))), calc(-50% + var(--Ry) * sin(var(--a))));
+  transform-style: preserve-3d;
+  color: var(--tx-primary, var(--ifm-font-color-base));
+  text-decoration: none;
+  white-space: nowrap;
+}
+.topic:hover { text-decoration: none; color: var(--accent); }
+.topic:focus-visible { outline: none; }
+.topicDot {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;                            /* centre the dot on the arc line */
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--bg-base, var(--ifm-background-color));
+  transition: background 0.2s;
+}
+.topic:hover .topicDot,
+.topic:focus-visible .topicDot { background: var(--accent); }
+.card {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.45rem 0.4rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  line-height: 1.3;
-  color: var(--ifm-font-color-base);
-  text-decoration: none;
-  transition: background 0.15s, color 0.15s;
+  padding: 0.4rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-size: 0.92rem;
+  transform: translateZ(24px);
+  transition: transform 0.3s var(--ease-out, ease-out), border-color 0.2s, background 0.2s, box-shadow 0.3s;
+  animation: cardIn 0.65s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  animation-delay: calc(var(--k) * 50ms);
 }
-.link:hover {
-  background: var(--ifm-color-emphasis-100);
-  color: var(--field);
-  text-decoration: none;
+.topic:hover .card,
+.topic:focus-visible .card {
+  transform: translateZ(60px);
+  border-color: var(--line, rgba(255, 255, 255, 0.08));
+  background: var(--surface, #141416);
+  box-shadow: 0 24px 32px -16px rgba(0, 0, 0, 0.85);
 }
-.dot {
-  flex: 0 0 auto;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 2px solid var(--field);
-  transition: background 0.15s;
-}
-.link:hover .dot { background: var(--field); }
+.topic:focus-visible .card { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes cardIn { from { transform: translateZ(-160px); opacity: 0; } }
+
 .topicLabel { flex: 1; }
 .go {
   flex: 0 0 auto;
-  color: var(--field);
+  color: var(--accent);
   font-weight: 700;
   opacity: 0;
   transform: translateX(-4px);
   transition: opacity 0.15s, transform 0.15s;
 }
-.link:hover .go { opacity: 1; transform: translateX(0); }
+.topic:hover .go,
+.topic:focus-visible .go { opacity: 1; transform: translateX(0); }
 
 /* Readiness: drafts are marked; sections show how many notes they hold */
 .legend {
@@ -103,3 +234,36 @@
   text-transform: uppercase;
 }
 .statusCount { color: var(--tx-muted, var(--ifm-color-emphasis-600)); }
+
+/* Smaller screens: the same console, scaled to fit. */
+@media (max-width: 860px) { .stage { --s: 0.85; } }
+@media (max-width: 740px) { .stage { --s: 0.74; } }
+
+/* Phones: full-size text on a tall, narrow ")" (the ellipse squeezes in x only), so the
+   subjects fit inside the curve and the topics wrap beside it. */
+@media (max-width: 640px) {
+  .stage { --kx: 0.52; --tilt: -8deg; overflow-x: clip; }
+  .subjects { left: 18px; width: 136px; }
+  .subject { padding: 0.3rem 0.35rem; }
+  .subjectNum, .subjectCount { display: none; }
+  .subjectName { font-size: 0.98rem; }
+  .subject[aria-selected='true']::after { right: -0.5rem; width: 0.5rem; }
+  .topic { white-space: normal; gap: 10px; }
+  .card {
+    flex-wrap: wrap;                            /* status tag drops under the name */
+    row-gap: 0.15rem;
+    padding: 0.3rem 0.5rem;
+    font-size: 0.82rem;
+    line-height: 1.25;
+    max-width: calc(100vw - 225px);
+  }
+  .go { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sway, .card, .arcLine { animation: none; }
+  .rig {
+    transform: translateX(var(--shift, 0px)) scale(var(--s, 1)) rotateY(var(--tilt, -18deg));
+    transition: none;
+  }
+}

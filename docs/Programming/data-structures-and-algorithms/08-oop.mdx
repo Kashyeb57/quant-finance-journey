@@ -1,0 +1,223 @@
+---
+title: "8. Object-Oriented Programming"
+sidebar_position: 8
+description: Classes and objects, access modifiers, constructors and destructors, shallow and deep copies, inheritance, polymorphism, abstraction and static members in C++.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Object-Oriented Programming
+
+<LecturePlayer from={56} to={56} />
+
+The data structures from here on (linked lists, stacks, trees, graphs) are built as classes, so
+this chapter covers the C++ you need for that.
+
+A **class** is a blueprint: it bundles data (members) with the functions that work on it
+(methods). An **object** is one instance built from that blueprint.
+
+## Classes, access and encapsulation
+
+```cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+class Account {
+private:                       // only methods of this class can touch these
+    string owner;
+    double balance;
+
+public:                        // anyone can call these
+    Account(string name, double start) : owner(name), balance(start) {}   // constructor
+
+    void deposit(double amt) {
+        if (amt > 0) balance += amt;   // the class protects its own rules
+    }
+    bool withdraw(double amt) {
+        if (amt <= 0 || amt > balance) return false;
+        balance -= amt;
+        return true;
+    }
+    double getBalance() const { return balance; }   // const: does not modify the object
+};
+
+int main() {
+    Account a("Joyeb", 100);
+    a.deposit(50);
+    a.withdraw(500);               // refused, balance unchanged
+    cout << a.getBalance() << endl;   // 150
+    return 0;
+}
+```
+
+**Encapsulation** means keeping the data private and exposing only safe operations. Nobody
+outside can set `balance` to a negative number, because the only way in is through methods that
+check.
+
+| Access | Visible to |
+|---|---|
+| `private` | the class itself (the default for `class`) |
+| `protected` | the class and classes derived from it |
+| `public` | everyone (the default for `struct`) |
+
+## Constructors, `this` and destructors
+
+- A **constructor** runs when an object is created. It has the class's name and no return type.
+  You can overload it (several constructors with different parameters).
+- `this` is a pointer to the current object. `this->x` reads this object's member `x`, which
+  helps when a parameter has the same name.
+- A **destructor** (`~ClassName()`) runs when the object is destroyed. Use it to free memory the
+  object allocated with `new`.
+
+```cpp
+#include <iostream>
+using namespace std;
+
+class Buffer {
+public:
+    int size;
+    int* data;
+
+    Buffer(int size) {
+        this->size = size;           // this->size is the member, size the parameter
+        data = new int[size];        // heap memory owned by this object
+        for (int i = 0; i < size; i++) data[i] = 0;
+    }
+
+    // deep copy: give the copy its own array
+    Buffer(const Buffer& other) : size(other.size), data(new int[other.size]) {
+        for (int i = 0; i < size; i++) data[i] = other.data[i];
+    }
+
+    Buffer& operator=(const Buffer&) = delete;   // keep the example short: no assignment
+
+    ~Buffer() { delete[] data; }     // free it when the object dies
+};
+```
+
+## Shallow and deep copies
+
+Copying an object copies its members. If a member is a pointer, the default (shallow) copy copies
+the **address**, so both objects point to the same array: changing one changes the other, and
+both destructors try to free the same memory. A **deep copy** constructor, like the one in
+`Buffer` above, allocates new memory and copies the values.
+
+## Inheritance
+
+A derived class reuses a base class and adds to it. The base part is constructed first and
+destroyed last.
+
+```cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+class Person {
+protected:
+    string name;
+public:
+    Person(string n) : name(n) {}
+    void greet() const { cout << "Hi, I am " << name << "\n"; }
+};
+
+class Student : public Person {       // a Student is a Person
+    double gpa;
+public:
+    Student(string n, double g) : Person(n), gpa(g) {}
+    void show() const { cout << name << " has GPA " << gpa << "\n"; }   // name is protected, so visible here
+};
+```
+
+Kinds of inheritance: single (one base), multi-level (A, then B from A, then C from B),
+multiple (C from both A and B), hierarchical (B and C both from A), and hybrid (a mix).
+
+## Polymorphism
+
+One interface, many behaviours.
+
+- **Compile-time** polymorphism: function overloading (same name, different parameters) and
+  operator overloading. The compiler picks the version.
+- **Run-time** polymorphism: a `virtual` function in the base class, overridden in derived
+  classes. Calling it through a base pointer or reference runs the derived version, chosen while
+  the program runs.
+
+```cpp
+#include <iostream>
+#include <vector>
+#include <memory>
+using namespace std;
+
+class Shape {
+public:
+    virtual double area() const = 0;   // pure virtual: Shape is abstract
+    virtual ~Shape() {}                // virtual destructor, so derived objects are cleaned up
+};
+
+class Circle : public Shape {
+    double r;
+public:
+    Circle(double r) : r(r) {}
+    double area() const override { return 3.14159 * r * r; }
+};
+
+class Rect : public Shape {
+    double w, h;
+public:
+    Rect(double w, double h) : w(w), h(h) {}
+    double area() const override { return w * h; }
+};
+
+int main() {
+    vector<unique_ptr<Shape>> shapes;
+    shapes.push_back(make_unique<Circle>(1.0));
+    shapes.push_back(make_unique<Rect>(2.0, 3.0));
+    for (auto& s : shapes) cout << s->area() << "\n";   // each calls its own area()
+    return 0;
+}
+```
+
+## Abstraction
+
+A class with at least one pure virtual function (`= 0`) is **abstract**: you cannot create
+objects of it, only of derived classes that implement every pure virtual function. `Shape` above
+is abstract. It describes what every shape can do without saying how; that is abstraction.
+
+## Static members
+
+A `static` member belongs to the class, not to each object, so every object shares it. A
+`static` local variable inside a function keeps its value between calls.
+
+```cpp
+#include <iostream>
+using namespace std;
+
+class Counter {
+public:
+    static int created;          // one copy shared by every Counter
+    Counter() { created++; }
+};
+int Counter::created = 0;        // defined once outside the class
+
+int main() {
+    Counter a, b, c;
+    cout << Counter::created << endl;   // 3
+    return 0;
+}
+```
+
+## The four pillars
+
+| Pillar | One line |
+|---|---|
+| Encapsulation | keep data private, expose safe methods |
+| Abstraction | show what an object does, hide how |
+| Inheritance | build new classes from existing ones |
+| Polymorphism | one call, behaviour chosen by the actual object |
+
+## Practice
+
+1. Write a `Complex` class with `+` and `*` overloaded and a `print` method.
+2. Write a `BankAccount` base class and a `SavingsAccount` that adds interest.
+3. Write an abstract `Employee` with a pure virtual `pay()` and two concrete employee types.
+4. Show the bug a shallow copy causes, then fix it with a deep copy constructor.

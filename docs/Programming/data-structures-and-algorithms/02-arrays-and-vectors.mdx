@@ -1,0 +1,296 @@
+---
+title: "2. Arrays, Vectors and Complexity"
+sidebar_position: 2
+description: Arrays and vectors, time and space complexity, Kadane's algorithm, Moore's voting, two pointers, prefix and suffix products, and pointers.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Arrays, Vectors and Complexity
+
+<LecturePlayer from={8} to={16} />
+
+An array stores elements of one type in a single contiguous block of memory. Because element `i`
+sits at `start + i * size`, reading any index takes the same constant time.
+
+## Arrays and vectors
+
+```cpp
+#include <iostream>
+#include <vector>
+#include <climits>
+using namespace std;
+
+int main() {
+    int marks[5] = {90, 72, 85, 60, 99};   // fixed size, chosen at compile time
+    int n = sizeof(marks) / sizeof(marks[0]);
+
+    int best = INT_MIN, bestIdx = -1;
+    for (int i = 0; i < n; i++)
+        if (marks[i] > best) { best = marks[i]; bestIdx = i; }
+    cout << best << " at " << bestIdx << endl;   // 99 at 4
+
+    vector<int> v = {3, 1, 4};   // grows as needed
+    v.push_back(1);
+    v.push_back(5);
+    v.pop_back();                // removes the last element
+    for (int x : v) cout << x << " ";   // 3 1 4 1
+    cout << "\n" << v.size() << " " << v.front() << " " << v.back() << endl;
+    return 0;
+}
+```
+
+Arrays passed to a function are passed as a pointer, so the function can change the caller's
+data. Vectors are copied unless you pass them by reference: write `vector<int>& v`.
+
+**How a vector grows.** A vector keeps a buffer with some spare room (its `capacity`). When a
+`push_back` finds the buffer full, it allocates one about twice as large and copies everything
+over. A single push can therefore cost O(n), but doubling means the copies average out to O(1)
+per push. This is called amortized constant time.
+
+### Reverse an array in place
+
+Swap the two ends and walk inward.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void reverseArray(vector<int>& a) {
+    int i = 0, j = (int)a.size() - 1;
+    while (i < j) swap(a[i++], a[j--]);
+}
+```
+
+### Linear search
+
+```cpp
+#include <vector>
+using namespace std;
+
+int linearSearch(const vector<int>& a, int target) {
+    for (int i = 0; i < (int)a.size(); i++)
+        if (a[i] == target) return i;
+    return -1;
+}
+```
+
+## Time and space complexity
+
+Running time in seconds depends on the machine. Complexity instead counts how the number of
+basic steps grows with the input size `n`, and keeps only the fastest-growing term:
+`3n^2 + 5n + 7` steps is O(n^2).
+
+| Notation | Meaning |
+|---|---|
+| O (big O) | upper bound: grows no faster than this. Used for the worst case. |
+| Ω (omega) | lower bound: grows at least this fast. |
+| Θ (theta) | tight bound: both at once. |
+
+Common classes, fastest first:
+
+| Class | Example | n = 10^6 is fine? |
+|---|---|---|
+| O(1) | array index, hash lookup | yes |
+| O(log n) | binary search | yes |
+| O(n) | one pass over the array | yes |
+| O(n log n) | merge sort, sort then scan | yes |
+| O(n^2) | all pairs | no, keep n to a few thousand |
+| O(2^n) | all subsets | only n up to about 25 |
+| O(n!) | all orderings | only n up to about 11 |
+
+A useful rule for contest and interview limits: a computer does roughly 10^8 simple steps per
+second, so check that your complexity with the given `n` stays near or below that.
+
+**Reading complexity off code:**
+
+- Loops one after another add: O(n) + O(n) = O(n).
+- Nested loops multiply: a loop over `n` inside a loop over `n` is O(n^2).
+- A loop that halves (or doubles) its variable runs O(log n) times.
+- A recursive function costs (number of calls) times (work per call). The recursion chapter
+  works through this.
+
+**Space complexity** counts extra memory beyond the input: a few variables is O(1), a copy of the
+array is O(n), and recursion uses O(depth) stack space.
+
+## Maximum subarray sum (Kadane's algorithm)
+
+Find the contiguous subarray with the largest sum. Checking every pair of start and end is
+O(n^2). Kadane's idea: walk left to right keeping the best sum of a subarray that **ends here**.
+If that running sum drops below zero, it can only hurt what comes next, so start fresh.
+
+```cpp
+#include <vector>
+#include <climits>
+#include <algorithm>
+using namespace std;
+
+int maxSubarraySum(const vector<int>& a) {
+    int best = INT_MIN, current = 0;
+    for (int x : a) {
+        current += x;
+        best = max(best, current);
+        if (current < 0) current = 0;   // a negative prefix never helps
+    }
+    return best;
+}
+// {-2, 1, -3, 4, -1, 2, 1, -5, 4} -> 6, from {4, -1, 2, 1}
+```
+
+Time O(n), space O(1). It works with all-negative arrays too, because `best` is updated before
+the reset.
+
+## Majority element (Moore's voting)
+
+Find the value that appears more than `n / 2` times. Sorting and taking the middle element is
+O(n log n); a hash map of counts is O(n) time and O(n) space. Moore's voting does O(n) time and
+O(1) space: pair each occurrence of the candidate against a different value and cancel them. The
+majority has more copies than everything else combined, so it is the one left standing.
+
+```cpp
+#include <vector>
+using namespace std;
+
+int majorityElement(const vector<int>& a) {
+    int candidate = 0, count = 0;
+    for (int x : a) {
+        if (count == 0) candidate = x;
+        count += (x == candidate) ? 1 : -1;
+    }
+    return candidate;   // if a majority might not exist, count it once more to confirm
+}
+```
+
+## Two pointers: pair sum in a sorted array
+
+Find two numbers in a **sorted** array that add up to `target`. Put one pointer at each end. If
+the sum is too small, the only way to raise it is to move the left pointer right; if too large,
+move the right pointer left. Each step discards one element for good, so the scan is O(n).
+
+```cpp
+#include <vector>
+using namespace std;
+
+vector<int> pairSum(const vector<int>& a, int target) {
+    int i = 0, j = (int)a.size() - 1;
+    while (i < j) {
+        int s = a[i] + a[j];
+        if (s == target) return {i, j};
+        if (s < target) i++;
+        else j--;
+    }
+    return {};
+}
+```
+
+### Container with most water
+
+Bars of heights `h[i]`; pick two to hold the most water, `min(h[i], h[j]) * (j - i)`. Start with
+the widest pair. Moving the taller bar inward can never help (the width shrinks and the height is
+still capped by the shorter bar), so always move the shorter one.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int maxWater(const vector<int>& h) {
+    int i = 0, j = (int)h.size() - 1, best = 0;
+    while (i < j) {
+        best = max(best, min(h[i], h[j]) * (j - i));
+        if (h[i] < h[j]) i++;
+        else j--;
+    }
+    return best;
+}
+```
+
+## Best time to buy and sell a stock
+
+Prices by day; one buy then one later sell. Track the lowest price seen so far and, on each day,
+the profit from selling today.
+
+```cpp
+#include <vector>
+#include <algorithm>
+#include <climits>
+using namespace std;
+
+int maxProfit(const vector<int>& prices) {
+    int lowest = INT_MAX, best = 0;
+    for (int p : prices) {
+        lowest = min(lowest, p);
+        best = max(best, p - lowest);
+    }
+    return best;
+}
+```
+
+## Product of array except self
+
+Return `out[i]` = product of every element except `a[i]`, without division. The product of
+everything except `a[i]` is (product of everything to the left) times (product of everything to
+the right). Fill the left products in one pass and multiply in the right products in a second
+pass going backwards.
+
+```cpp
+#include <vector>
+using namespace std;
+
+vector<int> productExceptSelf(const vector<int>& a) {
+    int n = a.size();
+    vector<int> out(n, 1);
+    for (int i = 1; i < n; i++) out[i] = out[i - 1] * a[i - 1];   // prefix products
+    int suffix = 1;
+    for (int i = n - 1; i >= 0; i--) {
+        out[i] *= suffix;
+        suffix *= a[i];
+    }
+    return out;
+}
+// {1, 2, 3, 4} -> {24, 12, 8, 6}
+```
+
+Time O(n), extra space O(1) beyond the output.
+
+## Pointers
+
+A pointer holds a memory address. `&x` gives the address of `x`; `*p` reads or writes the value
+at the address in `p`.
+
+```cpp
+#include <iostream>
+using namespace std;
+
+void addOne(int* p) { (*p)++; }   // pass by pointer: changes the caller's variable
+
+int main() {
+    int x = 10;
+    int* p = &x;      // p points at x
+    *p = 20;          // writes through the pointer
+    addOne(&x);
+    cout << x << endl;              // 21
+
+    int a[3] = {5, 6, 7};
+    int* q = a;                     // an array name decays to a pointer to its first element
+    cout << *(q + 2) << endl;       // 7: pointer arithmetic moves by whole elements
+
+    int** pp = &p;                  // pointer to a pointer
+    cout << **pp << endl;           // 21
+
+    int* none = nullptr;            // points nowhere; never dereference it
+    cout << (none == nullptr) << endl;
+    return 0;
+}
+```
+
+Pointers come back in linked lists and trees, where each node points at the next.
+
+## Practice
+
+1. Find the second largest element in one pass.
+2. Move all zeros to the end while keeping the order of the other elements.
+3. Rotate an array right by `k` steps in O(1) extra space (hint: three reversals).
+4. Find the missing number in `0..n` using a sum or XOR.
+5. Return the start and end indices of the maximum-sum subarray, not just its sum.

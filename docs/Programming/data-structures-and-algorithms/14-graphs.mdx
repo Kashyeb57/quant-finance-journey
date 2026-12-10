@@ -1,0 +1,514 @@
+---
+title: "14. Graphs"
+sidebar_position: 14
+description: Graph representations, BFS and DFS, cycle detection, bipartite check, flood fill, topological sort, Dijkstra, Bellman-Ford, Floyd-Warshall, Prim, Kruskal and union-find, bridges with Tarjan's algorithm, and strongly connected components with Kosaraju.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Graphs
+
+<LecturePlayer from={111} to={136} />
+
+A graph is a set of **vertices** (nodes) joined by **edges**. Trees and linked lists are special
+cases. Road maps, social networks, course prerequisites, and dependencies between tasks are all
+graphs.
+
+- **Directed** edges go one way (`u -> v`); **undirected** edges go both ways.
+- **Weighted** edges carry a cost, such as a distance or a price.
+- A graph is **connected** if every vertex can reach every other; otherwise it splits into
+  **connected components**.
+- A **cycle** is a path that returns to its start. A directed graph with no cycles is a **DAG**.
+
+`V` is the number of vertices and `E` the number of edges.
+
+## Representing a graph
+
+| | Adjacency matrix | Adjacency list |
+|---|---|---|
+| Storage | `V x V` grid, `m[u][v] = 1` if there is an edge | for each vertex, a list of its neighbours |
+| Space | O(V^2) | O(V + E) |
+| Is `u - v` an edge? | O(1) | O(degree of u) |
+| Visit all neighbours | O(V) | O(degree of u) |
+
+Real graphs are usually sparse (far fewer than `V^2` edges), so the adjacency list is the default.
+
+```cpp
+#include <vector>
+using namespace std;
+
+// undirected, unweighted: vertices 0..V-1
+vector<vector<int>> makeGraph(int V, const vector<pair<int, int>>& edges) {
+    vector<vector<int>> adj(V);
+    for (auto [u, v] : edges) {
+        adj[u].push_back(v);
+        adj[v].push_back(u);       // leave this line out for a directed graph
+    }
+    return adj;
+}
+// weighted: vector<vector<pair<int, int>>> adj(V);  adj[u].push_back({v, w});
+```
+
+## Breadth-first search (BFS)
+
+Visit the start vertex, then all its neighbours, then their neighbours, level by level, using a
+queue. Mark a vertex visited when you **push** it so it is never queued twice. In an unweighted
+graph, BFS reaches each vertex by a shortest path, so it also gives shortest distances.
+
+```cpp
+#include <vector>
+#include <queue>
+using namespace std;
+
+vector<int> bfsDistances(const vector<vector<int>>& adj, int src) {
+    vector<int> dist(adj.size(), -1);         // -1 = not reached
+    queue<int> q;
+    dist[src] = 0;
+    q.push(src);
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        for (int v : adj[u])
+            if (dist[v] == -1) {
+                dist[v] = dist[u] + 1;
+                q.push(v);
+            }
+    }
+    return dist;
+}
+```
+
+## Depth-first search (DFS)
+
+Go as deep as possible along one path before backing up, using recursion (or an explicit stack).
+
+```cpp
+#include <vector>
+using namespace std;
+
+void dfs(int u, const vector<vector<int>>& adj, vector<bool>& seen, vector<int>& order) {
+    seen[u] = true;
+    order.push_back(u);
+    for (int v : adj[u])
+        if (!seen[v]) dfs(v, adj, seen, order);
+}
+
+int countComponents(const vector<vector<int>>& adj) {
+    vector<bool> seen(adj.size(), false);
+    vector<int> order;
+    int comps = 0;
+    for (int u = 0; u < (int)adj.size(); u++)
+        if (!seen[u]) { dfs(u, adj, seen, order); comps++; }   // each new start is a new component
+    return comps;
+}
+```
+
+Both BFS and DFS are O(V + E): every vertex is visited once and every edge looked at once (twice
+if undirected).
+
+## Grids are graphs
+
+Each cell is a vertex and its up, down, left and right neighbours are its edges. **Number of
+islands**: count the groups of connected `'1'` cells. Every unvisited land cell starts a new
+island, and a DFS from it sinks the whole island so it is not counted again. **Flood fill**
+(recolour a connected region, as in a paint bucket tool) is the same walk.
+
+```cpp
+#include <vector>
+using namespace std;
+
+void sink(vector<vector<char>>& g, int r, int c) {
+    if (r < 0 || c < 0 || r >= (int)g.size() || c >= (int)g[0].size() || g[r][c] != '1') return;
+    g[r][c] = '0';
+    sink(g, r + 1, c); sink(g, r - 1, c); sink(g, r, c + 1); sink(g, r, c - 1);
+}
+
+int numIslands(vector<vector<char>> g) {
+    int count = 0;
+    for (int r = 0; r < (int)g.size(); r++)
+        for (int c = 0; c < (int)g[0].size(); c++)
+            if (g[r][c] == '1') { count++; sink(g, r, c); }
+    return count;
+}
+```
+
+**Rotting oranges** and other "spread from many sources at once" problems use a BFS that starts
+with every source in the queue (multi-source BFS); the number of BFS levels is the time taken.
+
+## Cycle detection
+
+**Undirected:** during DFS, reaching an already visited vertex that is not the one you just came
+from means there is a cycle.
+
+```cpp
+#include <vector>
+using namespace std;
+
+bool cycleUndirected(int u, int parent, const vector<vector<int>>& adj, vector<bool>& seen) {
+    seen[u] = true;
+    for (int v : adj[u]) {
+        if (!seen[v]) { if (cycleUndirected(v, u, adj, seen)) return true; }
+        else if (v != parent) return true;
+    }
+    return false;
+}
+```
+
+**Directed:** a visited vertex is not enough, because two paths can reach the same vertex without
+a cycle. A cycle exists only if you reach a vertex that is **still on the current DFS path**. Track
+that with a second array.
+
+```cpp
+#include <vector>
+using namespace std;
+
+bool cycleDirected(int u, const vector<vector<int>>& adj, vector<bool>& seen, vector<bool>& onPath) {
+    seen[u] = onPath[u] = true;
+    for (int v : adj[u]) {
+        if (onPath[v]) return true;                                  // back edge
+        if (!seen[v] && cycleDirected(v, adj, seen, onPath)) return true;
+    }
+    onPath[u] = false;                                               // leaving the path
+    return false;
+}
+```
+
+## Bipartite graphs
+
+A graph is bipartite if its vertices can be split into two groups with every edge going between
+the groups. Colour the start vertex 0 and its neighbours 1, their neighbours 0, and so on with BFS.
+If an edge ever joins two vertices of the same colour, it is not bipartite. (Equivalently: no cycle
+of odd length.)
+
+```cpp
+#include <vector>
+#include <queue>
+using namespace std;
+
+bool isBipartite(const vector<vector<int>>& adj) {
+    vector<int> color(adj.size(), -1);
+    for (int s = 0; s < (int)adj.size(); s++) {
+        if (color[s] != -1) continue;
+        queue<int> q;
+        q.push(s);
+        color[s] = 0;
+        while (!q.empty()) {
+            int u = q.front(); q.pop();
+            for (int v : adj[u]) {
+                if (color[v] == -1) { color[v] = 1 - color[u]; q.push(v); }
+                else if (color[v] == color[u]) return false;
+            }
+        }
+    }
+    return true;
+}
+```
+
+## Topological sort
+
+Order the vertices of a DAG so every edge `u -> v` has `u` before `v`, for example courses before
+the courses that require them. **Kahn's algorithm**: count incoming edges (in-degree) for every
+vertex; repeatedly output a vertex with in-degree 0 and remove its outgoing edges. If some vertices
+are never output, the graph has a cycle and no order exists.
+
+```cpp
+#include <vector>
+#include <queue>
+using namespace std;
+
+vector<int> topoSort(const vector<vector<int>>& adj) {
+    int V = adj.size();
+    vector<int> indeg(V, 0), order;
+    for (int u = 0; u < V; u++) for (int v : adj[u]) indeg[v]++;
+    queue<int> q;
+    for (int u = 0; u < V; u++) if (indeg[u] == 0) q.push(u);
+    while (!q.empty()) {
+        int u = q.front(); q.pop();
+        order.push_back(u);
+        for (int v : adj[u]) if (--indeg[v] == 0) q.push(v);
+    }
+    if ((int)order.size() < V) return {};   // a cycle: no valid order
+    return order;
+}
+```
+
+**Course schedule** ("can all courses be finished?") is exactly this check. The DFS version pushes
+each vertex after all its descendants are done and then reverses the list.
+
+## Shortest paths: Dijkstra
+
+Shortest distances from one source when all edge weights are **non-negative**. Always settle the
+closest unsettled vertex next, using a min-heap, and try to improve (relax) its neighbours'
+distances through it. Once a vertex comes off the heap with its final distance, no later path can
+beat it, because all remaining paths are at least as long and weights cannot be negative.
+
+```cpp
+#include <vector>
+#include <queue>
+#include <climits>
+using namespace std;
+
+vector<long long> dijkstra(const vector<vector<pair<int, int>>>& adj, int src) {
+    vector<long long> dist(adj.size(), LLONG_MAX);
+    priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>> pq;   // {dist, vertex}
+    dist[src] = 0;
+    pq.push({0, src});
+    while (!pq.empty()) {
+        auto [d, u] = pq.top(); pq.pop();
+        if (d > dist[u]) continue;                         // an outdated entry
+        for (auto [v, w] : adj[u])
+            if (dist[u] + w < dist[v]) {
+                dist[v] = dist[u] + w;
+                pq.push({dist[v], v});
+            }
+    }
+    return dist;
+}
+```
+
+O((V + E) log V). For unweighted graphs plain BFS is enough. For weights that are only 0 or 1, a
+deque-based BFS (push 0-weight edges to the front) is O(V + E).
+
+## Bellman-Ford (negative weights)
+
+Relax **every** edge `V - 1` times. A shortest path uses at most `V - 1` edges, and round `i`
+guarantees all shortest paths with `i` edges are found. If a `V`-th round still improves something,
+there is a negative cycle, and shortest paths are undefined.
+
+```cpp
+#include <vector>
+#include <array>
+#include <climits>
+using namespace std;
+
+// edges as {u, v, w}; returns empty if a negative cycle is reachable
+vector<long long> bellmanFord(int V, const vector<array<int, 3>>& edges, int src) {
+    vector<long long> dist(V, LLONG_MAX);
+    dist[src] = 0;
+    for (int round = 0; round < V; round++) {
+        bool changed = false;
+        for (auto& e : edges) {
+            int u = e[0], v = e[1], w = e[2];
+            if (dist[u] != LLONG_MAX && dist[u] + w < dist[v]) {
+                dist[v] = dist[u] + w;
+                changed = true;
+            }
+        }
+        if (!changed) return dist;
+        if (round == V - 1) return {};      // still improving after V-1 rounds
+    }
+    return dist;
+}
+```
+
+O(V E). **Cheapest flights within k stops** is Bellman-Ford limited to `k + 1` rounds (copy the
+distances each round so one round adds only one edge).
+
+## Floyd-Warshall (all pairs)
+
+Shortest distance between every pair of vertices. For each vertex `k`, check whether going through
+`k` shortens the path from `i` to `j`. O(V^3), so only for small graphs.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+const long long INF = 1e18;
+
+void floydWarshall(vector<vector<long long>>& d) {   // d[i][j] = edge weight, INF if none, 0 on the diagonal
+    int V = d.size();
+    for (int k = 0; k < V; k++)
+        for (int i = 0; i < V; i++)
+            for (int j = 0; j < V; j++)
+                if (d[i][k] < INF && d[k][j] < INF)
+                    d[i][j] = min(d[i][j], d[i][k] + d[k][j]);
+}
+```
+
+## Minimum spanning tree
+
+A spanning tree connects all vertices with `V - 1` edges and no cycle. The **minimum** spanning
+tree (MST) does it with the smallest total weight: think of the cheapest way to cable every
+building together.
+
+**Prim's algorithm** grows one tree from a start vertex, always adding the cheapest edge that
+reaches a new vertex (a min-heap of candidate edges).
+
+```cpp
+#include <vector>
+#include <queue>
+using namespace std;
+
+long long primMST(const vector<vector<pair<int, int>>>& adj) {
+    vector<bool> inTree(adj.size(), false);
+    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> pq;   // {weight, vertex}
+    pq.push({0, 0});
+    long long total = 0;
+    while (!pq.empty()) {
+        auto [w, u] = pq.top(); pq.pop();
+        if (inTree[u]) continue;
+        inTree[u] = true;
+        total += w;
+        for (auto [v, wt] : adj[u]) if (!inTree[v]) pq.push({wt, v});
+    }
+    return total;
+}
+```
+
+**Kruskal's algorithm** sorts all edges by weight and adds each one unless it would close a cycle.
+"Would it close a cycle?" means "are both ends already connected?", which a **disjoint set union**
+(union-find) answers in nearly O(1).
+
+## Union-find (disjoint set union)
+
+Keep a forest where each set is a tree and the root is the set's representative. `find` follows
+parents to the root; `unite` links one root under the other. Two optimisations make both
+operations almost constant time: **path compression** (point every node on a `find` path straight
+at the root) and **union by rank** (attach the shorter tree under the taller one).
+
+```cpp
+#include <vector>
+#include <numeric>
+#include <array>
+#include <algorithm>
+using namespace std;
+
+struct DSU {
+    vector<int> parent, rnk;
+    DSU(int n) : parent(n), rnk(n, 0) { iota(parent.begin(), parent.end(), 0); }
+    int find(int x) { return parent[x] == x ? x : parent[x] = find(parent[x]); }
+    bool unite(int a, int b) {
+        a = find(a); b = find(b);
+        if (a == b) return false;                  // already connected
+        if (rnk[a] < rnk[b]) swap(a, b);
+        parent[b] = a;
+        if (rnk[a] == rnk[b]) rnk[a]++;
+        return true;
+    }
+};
+
+long long kruskalMST(int V, vector<array<int, 3>> edges) {   // {w, u, v}
+    sort(edges.begin(), edges.end());
+    DSU dsu(V);
+    long long total = 0;
+    for (auto& e : edges)
+        if (dsu.unite(e[1], e[2])) total += e[0];
+    return total;
+}
+```
+
+Kruskal is O(E log E), dominated by the sort.
+
+## Bridges (Tarjan's algorithm)
+
+A bridge is an edge whose removal disconnects the graph: a single point of failure in a network.
+During DFS, give each vertex a discovery time `tin`, and compute `low[u]`: the earliest discovery
+time reachable from `u`'s subtree using at most one back edge. The edge `u - v` (with `v` a child)
+is a bridge if `low[v] > tin[u]`, which means nothing under `v` can reach `u` or above except
+through this edge.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void bridgeDfs(int u, int parent, const vector<vector<int>>& adj, vector<int>& tin, vector<int>& low,
+               int& timer, vector<pair<int, int>>& bridges) {
+    tin[u] = low[u] = timer++;
+    for (int v : adj[u]) {
+        if (v == parent) continue;
+        if (tin[v] != -1) low[u] = min(low[u], tin[v]);        // back edge
+        else {
+            bridgeDfs(v, u, adj, tin, low, timer, bridges);
+            low[u] = min(low[u], low[v]);
+            if (low[v] > tin[u]) bridges.push_back({u, v});
+        }
+    }
+}
+
+vector<pair<int, int>> findBridges(const vector<vector<int>>& adj) {
+    int V = adj.size(), timer = 0;
+    vector<int> tin(V, -1), low(V, -1);
+    vector<pair<int, int>> bridges;
+    for (int u = 0; u < V; u++)
+        if (tin[u] == -1) bridgeDfs(u, -1, adj, tin, low, timer, bridges);
+    return bridges;
+}
+```
+
+**Articulation points** (vertices whose removal disconnects the graph) use the same arrays with
+the test `low[v] >= tin[u]`, plus a special rule for the root (it is one only if it has two or more
+DFS children).
+
+## Strongly connected components (Kosaraju)
+
+In a directed graph, a strongly connected component (SCC) is a maximal group where every vertex can
+reach every other. Kosaraju's algorithm:
+
+1. Run DFS and record vertices in order of finishing time.
+2. Reverse every edge.
+3. Take vertices in decreasing finish time; each DFS on the reversed graph from an unvisited
+   vertex collects exactly one SCC.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void finishOrder(int u, const vector<vector<int>>& adj, vector<bool>& seen, vector<int>& order) {
+    seen[u] = true;
+    for (int v : adj[u]) if (!seen[v]) finishOrder(v, adj, seen, order);
+    order.push_back(u);                                       // finished
+}
+
+void collect(int u, const vector<vector<int>>& radj, vector<bool>& seen, vector<int>& comp) {
+    seen[u] = true;
+    comp.push_back(u);
+    for (int v : radj[u]) if (!seen[v]) collect(v, radj, seen, comp);
+}
+
+vector<vector<int>> kosaraju(const vector<vector<int>>& adj) {
+    int V = adj.size();
+    vector<bool> seen(V, false);
+    vector<int> order;
+    for (int u = 0; u < V; u++) if (!seen[u]) finishOrder(u, adj, seen, order);
+
+    vector<vector<int>> radj(V);
+    for (int u = 0; u < V; u++) for (int v : adj[u]) radj[v].push_back(u);
+
+    fill(seen.begin(), seen.end(), false);
+    vector<vector<int>> sccs;
+    for (int i = V - 1; i >= 0; i--) {
+        int u = order[i];
+        if (seen[u]) continue;
+        sccs.push_back({});
+        collect(u, radj, seen, sccs.back());
+    }
+    return sccs;
+}
+```
+
+O(V + E). Reversing the edges keeps each SCC intact but stops the DFS from leaking into components
+that come later in the order.
+
+## Which algorithm?
+
+| Question | Tool |
+|---|---|
+| Shortest path, unweighted | BFS |
+| Shortest path, non-negative weights | Dijkstra |
+| Shortest path, negative weights | Bellman-Ford |
+| All-pairs shortest paths, small V | Floyd-Warshall |
+| Order tasks with dependencies | topological sort |
+| Cheapest way to connect everything | Prim or Kruskal |
+| Are two vertices connected (with merges over time)? | union-find |
+| Single points of failure | bridges, articulation points |
+| Groups that all reach each other (directed) | Kosaraju or Tarjan SCC |
+
+## Practice
+
+1. Clone an undirected graph.
+2. Word ladder: fewest one-letter changes from one word to another (BFS).
+3. Find the order of letters in an alien dictionary (topological sort).
+4. Number of provinces with union-find.
+5. Minimum cost to connect all points on a plane (MST).

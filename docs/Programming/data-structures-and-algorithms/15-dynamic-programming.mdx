@@ -1,0 +1,289 @@
+---
+title: "15. Dynamic Programming"
+sidebar_position: 15
+description: Memoization and tabulation, Fibonacci, climbing stairs, house robber, frog jump, the greedy fractional knapsack, the 0/1 and unbounded knapsack, coin change, and longest common subsequence.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Dynamic Programming
+
+<LecturePlayer from={137} to={144} />
+
+Dynamic programming (DP) speeds up recursion that keeps solving the same subproblems. It applies
+when a problem has:
+
+1. **Overlapping subproblems**: the recursion tree computes the same thing many times.
+2. **Optimal substructure**: the best answer is built from the best answers to smaller pieces.
+
+Store each subproblem's answer the first time you compute it, and the exponential recursion
+becomes polynomial.
+
+## Two ways to write it
+
+Naive `fib(n) = fib(n - 1) + fib(n - 2)` makes about `2^n` calls, but there are only `n + 1`
+different arguments.
+
+```cpp
+#include <vector>
+using namespace std;
+
+// top-down (memoization): the plain recursion plus a cache
+long long fibMemo(int n, vector<long long>& memo) {
+    if (n < 2) return n;
+    if (memo[n] != -1) return memo[n];
+    return memo[n] = fibMemo(n - 1, memo) + fibMemo(n - 2, memo);
+}
+
+// bottom-up (tabulation): fill a table from the smallest case up
+long long fibTab(int n) {
+    if (n < 2) return n;
+    vector<long long> dp(n + 1);
+    dp[0] = 0; dp[1] = 1;
+    for (int i = 2; i <= n; i++) dp[i] = dp[i - 1] + dp[i - 2];
+    return dp[n];
+}
+
+// space-optimised: each step only needs the last two values
+long long fibFast(int n) {
+    long long a = 0, b = 1;
+    for (int i = 0; i < n; i++) { long long c = a + b; a = b; b = c; }
+    return a;
+}
+```
+
+All three are O(n) time. Memoization is the easiest to get right (write the recursion, add a
+cache). Tabulation avoids deep recursion and often lets you drop to O(1) space.
+
+**A recipe for any DP problem:**
+
+1. Define the **state**: what does `dp[i]` (or `dp[i][j]`) mean, in words?
+2. Write the **transition**: how is `dp[i]` built from smaller states?
+3. Set the **base cases**.
+4. Decide the **order** to fill the table so every state's inputs are ready first.
+5. Read off the **answer**.
+
+## Climbing stairs
+
+Climb `n` steps taking 1 or 2 at a time; how many different ways? The last move was either a
+1-step (from step `n - 1`) or a 2-step (from `n - 2`), so `ways(n) = ways(n - 1) + ways(n - 2)`:
+Fibonacci again.
+
+```cpp
+int climbStairs(int n) {
+    int a = 1, b = 1;                 // ways(0), ways(1)
+    for (int i = 2; i <= n; i++) { int c = a + b; a = b; b = c; }
+    return b;
+}
+```
+
+## House robber
+
+Houses in a row hold `money[i]`; you cannot rob two neighbours. State: `dp[i]` is the most you can
+take from the first `i + 1` houses. For house `i`, either skip it (`dp[i - 1]`) or rob it and add
+the best up to `i - 2`.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int rob(const vector<int>& money) {
+    int prev2 = 0, prev1 = 0;         // dp[i-2], dp[i-1]
+    for (int m : money) {
+        int cur = max(prev1, prev2 + m);
+        prev2 = prev1;
+        prev1 = cur;
+    }
+    return prev1;
+}
+// {2, 7, 9, 3, 1} -> 12 (2 + 9 + 1)
+```
+
+## Frog jump
+
+A frog on stone 0 wants to reach stone `n - 1`, jumping one or two stones at a time. A jump from `i`
+to `j` costs `|h[i] - h[j]|`. Find the minimum total cost.
+
+```cpp
+#include <vector>
+#include <cstdlib>
+#include <algorithm>
+using namespace std;
+
+int frogJump(const vector<int>& h) {
+    int n = h.size();
+    vector<int> dp(n, 0);
+    for (int i = 1; i < n; i++) {
+        dp[i] = dp[i - 1] + abs(h[i] - h[i - 1]);
+        if (i > 1) dp[i] = min(dp[i], dp[i - 2] + abs(h[i] - h[i - 2]));
+    }
+    return dp[n - 1];
+}
+// {10, 20, 30, 10} -> 20 (0 -> 1 -> 3)
+```
+
+With up to `k` stones per jump, loop over the last `k` stones for each `i`: O(n k).
+
+## Greedy versus DP: the fractional knapsack
+
+A bag holds weight `W`; items have values and weights. If you may take **fractions** of items,
+greed is optimal: sort by value per unit weight and take the best ratio first, splitting the last
+item that does not fit. No DP needed.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+double fractionalKnapsack(int W, vector<pair<int, int>> items) {   // {value, weight}
+    sort(items.begin(), items.end(), [](const pair<int, int>& a, const pair<int, int>& b) {
+        return (double)a.first / a.second > (double)b.first / b.second;
+    });
+    double total = 0;
+    for (auto [v, w] : items) {
+        if (W == 0) break;
+        int take = min(w, W);
+        total += (double)v * take / w;
+        W -= take;
+    }
+    return total;
+}
+```
+
+## 0/1 knapsack
+
+Now each item is taken whole or not at all, and greed by ratio fails. (Bag 50, items
+`{60, 10}`, `{100, 20}`, `{120, 30}`: the best ratio picks the first two for 160, but the last two
+give 220.)
+
+State: `dp[i][w]` is the best value using the first `i` items with capacity `w`. For item `i`,
+either leave it (`dp[i-1][w]`) or, if it fits, take it (`val + dp[i-1][w - wt]`).
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int knapsack01(int W, const vector<int>& val, const vector<int>& wt) {
+    int n = val.size();
+    vector<vector<int>> dp(n + 1, vector<int>(W + 1, 0));
+    for (int i = 1; i <= n; i++)
+        for (int w = 0; w <= W; w++) {
+            dp[i][w] = dp[i - 1][w];                                    // leave item i
+            if (wt[i - 1] <= w)
+                dp[i][w] = max(dp[i][w], val[i - 1] + dp[i - 1][w - wt[i - 1]]);   // take it
+        }
+    return dp[n][W];
+}
+// W = 50, val {60, 100, 120}, wt {10, 20, 30} -> 220
+```
+
+O(n W) time and space. Row `i` only reads row `i - 1`, so a single array works if you loop `w`
+**downwards** (so each item is used at most once):
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int knapsack01Fast(int W, const vector<int>& val, const vector<int>& wt) {
+    vector<int> dp(W + 1, 0);
+    for (int i = 0; i < (int)val.size(); i++)
+        for (int w = W; w >= wt[i]; w--)
+            dp[w] = max(dp[w], val[i] + dp[w - wt[i]]);
+    return dp[W];
+}
+```
+
+## Unbounded knapsack and coin change
+
+If items can be reused, loop `w` **upwards**: then `dp[w - wt]` may already include the same item.
+
+**Coin change (fewest coins)**: `dp[a]` is the fewest coins that make amount `a`.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int coinChange(const vector<int>& coins, int amount) {
+    const int INF = amount + 1;                  // more coins than could ever be needed
+    vector<int> dp(amount + 1, INF);
+    dp[0] = 0;
+    for (int a = 1; a <= amount; a++)
+        for (int c : coins)
+            if (c <= a) dp[a] = min(dp[a], dp[a - c] + 1);
+    return dp[amount] == INF ? -1 : dp[amount];
+}
+// coins {1, 2, 5}, amount 11 -> 3 (5 + 5 + 1)
+```
+
+**Number of ways** to make the amount: loop coins on the outside so each combination is counted
+once, not once per ordering.
+
+```cpp
+#include <vector>
+using namespace std;
+
+long long coinWays(const vector<int>& coins, int amount) {
+    vector<long long> dp(amount + 1, 0);
+    dp[0] = 1;
+    for (int c : coins)
+        for (int a = c; a <= amount; a++) dp[a] += dp[a - c];
+    return dp[amount];
+}
+// coins {1, 2, 5}, amount 5 -> 4
+```
+
+## Longest common subsequence
+
+A subsequence keeps the order but may skip characters ("ace" is a subsequence of "abcde"). The
+longest common subsequence (LCS) of two strings is a classic 2D DP. State: `dp[i][j]` is the LCS
+length of the first `i` characters of `a` and the first `j` of `b`. If the last characters match,
+extend the diagonal; otherwise drop one character from either string and take the better.
+
+```cpp
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int lcs(const string& a, const string& b) {
+    int n = a.size(), m = b.size();
+    vector<vector<int>> dp(n + 1, vector<int>(m + 1, 0));
+    for (int i = 1; i <= n; i++)
+        for (int j = 1; j <= m; j++)
+            dp[i][j] = a[i - 1] == b[j - 1] ? dp[i - 1][j - 1] + 1
+                                            : max(dp[i - 1][j], dp[i][j - 1]);
+    return dp[n][m];
+}
+// ("abcde", "ace") -> 3
+```
+
+**Edit distance** (fewest inserts, deletes and replacements to turn one string into another) uses
+the same table shape: on a match take the diagonal, otherwise
+`1 + min(insert, delete, replace)`.
+
+## Recognising a DP problem
+
+Look for questions that ask for a **count of ways**, a **minimum or maximum**, or **is it
+possible**, over choices made step by step, where the same smaller situation is reached by
+different routes. Start with the plain recursion, check whether its arguments repeat, then
+memoise.
+
+| Family | State | Examples |
+|---|---|---|
+| 1D linear | `dp[i]` = answer for the first `i` items | stairs, house robber, frog jump |
+| Knapsack | `dp[i][w]` = items so far, capacity left | 0/1 knapsack, subset sum, coin change |
+| Two strings | `dp[i][j]` = prefixes of both | LCS, edit distance |
+| Grid | `dp[r][c]` = best way to reach the cell | unique paths, minimum path sum |
+| Interval | `dp[l][r]` = answer on a range | matrix chain multiplication, burst balloons |
+
+## Practice
+
+1. Unique paths in an `m x n` grid moving only right or down.
+2. Subset sum: can some subset reach exactly `target`?
+3. Longest increasing subsequence (O(n^2) DP, then O(n log n) with binary search).
+4. Minimum path sum in a grid.
+5. Partition an array into two subsets with equal sums.

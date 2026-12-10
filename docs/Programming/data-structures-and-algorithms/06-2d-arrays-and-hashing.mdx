@@ -1,0 +1,264 @@
+---
+title: "6. 2D Arrays and Hashing"
+sidebar_position: 6
+slug: 2d-arrays-and-hashing
+description: Matrices, searching a sorted matrix, spiral order, hash maps and sets, two sum, missing and repeated values, 3-sum, 4-sum and subarray sum equals K.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# 2D Arrays and Hashing
+
+<LecturePlayer from={35} to={41} />
+
+## 2D arrays
+
+A matrix is stored row after row in one block of memory (row-major order), so element `[i][j]`
+of an `R x C` matrix sits at position `i * C + j`. That is why walking a row is faster than
+walking a column: neighbours in a row are neighbours in memory.
+
+```cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int fixedGrid[2][3] = {{1, 2, 3}, {4, 5, 6}};
+
+    int R = 3, C = 4;
+    vector<vector<int>> grid(R, vector<int>(C, 0));   // R x C, all zeros
+    grid[1][2] = 7;
+
+    int diagonal = 0;                                 // sum of both diagonals of a square matrix
+    vector<vector<int>> sq = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};
+    int n = sq.size();
+    for (int i = 0; i < n; i++) {
+        diagonal += sq[i][i];
+        if (i != n - 1 - i) diagonal += sq[i][n - 1 - i];   // do not count the centre twice
+    }
+    cout << diagonal << " " << fixedGrid[1][2] << endl;     // 25 6
+    return 0;
+}
+```
+
+## Search a sorted matrix
+
+**Fully sorted** (each row sorted, and each row starts after the previous one ends): the matrix
+is really one sorted array of length `R * C`, so binary search over index `k` and read
+`grid[k / C][k % C]`. O(log(R C)).
+
+```cpp
+#include <vector>
+using namespace std;
+
+bool searchMatrix(const vector<vector<int>>& g, int target) {
+    int R = g.size(), C = g[0].size();
+    int lo = 0, hi = R * C - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        int v = g[mid / C][mid % C];
+        if (v == target) return true;
+        if (v < target) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return false;
+}
+```
+
+**Rows and columns sorted separately**: start in the top-right corner. Everything left of it in
+its row is smaller and everything below it in its column is larger, so each comparison rules out
+a whole row or a whole column. O(R + C).
+
+```cpp
+#include <vector>
+using namespace std;
+
+bool searchMatrix2(const vector<vector<int>>& g, int target) {
+    int r = 0, c = (int)g[0].size() - 1;
+    while (r < (int)g.size() && c >= 0) {
+        if (g[r][c] == target) return true;
+        if (g[r][c] > target) c--;   // this column is too big from here down
+        else r++;                    // this row is too small from here left
+    }
+    return false;
+}
+```
+
+## Spiral order
+
+Peel the matrix layer by layer with four boundaries: top row left to right, right column top to
+bottom, bottom row right to left, left column bottom to top. Then shrink the boundaries. The two
+checks stop a single remaining row or column from being printed twice.
+
+```cpp
+#include <vector>
+using namespace std;
+
+vector<int> spiralOrder(const vector<vector<int>>& m) {
+    vector<int> out;
+    int top = 0, bottom = (int)m.size() - 1, left = 0, right = (int)m[0].size() - 1;
+    while (top <= bottom && left <= right) {
+        for (int j = left; j <= right; j++) out.push_back(m[top][j]);
+        for (int i = top + 1; i <= bottom; i++) out.push_back(m[i][right]);
+        if (top < bottom)
+            for (int j = right - 1; j >= left; j--) out.push_back(m[bottom][j]);
+        if (left < right)
+            for (int i = bottom - 1; i > top; i--) out.push_back(m[i][left]);
+        top++; bottom--; left++; right--;
+    }
+    return out;
+}
+```
+
+## Hashing
+
+A hash table maps a key to a bucket with a hash function, so inserting and looking up take O(1)
+on average. Collisions (two keys in one bucket) are handled by the table; in the worst case
+everything collides and operations degrade to O(n), which is rare with a good hash.
+
+In C++: `unordered_set<T>` for "have I seen this?" and `unordered_map<K, V>` for "what do I know
+about this key?" (a count, an index, a running sum).
+
+## Two sum (unsorted)
+
+Return indices of two numbers that add to `target`. For each number, the partner you need is
+`target - x`. Store every value you have passed with its index; if the partner is already in the
+map, you are done.
+
+```cpp
+#include <vector>
+#include <unordered_map>
+using namespace std;
+
+vector<int> twoSum(const vector<int>& a, int target) {
+    unordered_map<int, int> seen;   // value -> index
+    for (int i = 0; i < (int)a.size(); i++) {
+        auto it = seen.find(target - a[i]);
+        if (it != seen.end()) return {it->second, i};
+        seen[a[i]] = i;
+    }
+    return {};
+}
+```
+
+O(n) time and space, against O(n^2) for checking every pair.
+
+## Missing and repeated values
+
+A grid holds the numbers `1..n*n` with one value appearing twice and one missing. Record what you
+have seen in a set to find the repeat; the missing value is the expected total minus (actual
+total minus the repeat).
+
+```cpp
+#include <vector>
+#include <unordered_set>
+using namespace std;
+
+vector<int> findMissingAndRepeated(const vector<vector<int>>& g) {
+    int n = g.size();
+    long long expected = 1LL * n * n * (n * n + 1) / 2, actual = 0;
+    int repeated = -1;
+    unordered_set<int> seen;
+    for (auto& row : g)
+        for (int v : row) {
+            actual += v;
+            if (!seen.insert(v).second) repeated = v;   // insert fails if already present
+        }
+    int missing = (int)(expected - (actual - repeated));
+    return {repeated, missing};
+}
+```
+
+## Find the duplicate number
+
+`n + 1` numbers in the range `1..n`, exactly one value repeated, no extra memory allowed. Treat
+each value as a pointer to the next index: `i -> a[i]`. The repeated value means two indices point
+to the same place, which forms a cycle, and the cycle's entrance is the duplicate. Floyd's
+tortoise and hare finds it (the same method detects a cycle in a linked list, chapter 9).
+
+```cpp
+#include <vector>
+using namespace std;
+
+int findDuplicate(const vector<int>& a) {
+    int slow = a[0], fast = a[0];
+    do { slow = a[slow]; fast = a[a[fast]]; } while (slow != fast);
+    slow = a[0];
+    while (slow != fast) { slow = a[slow]; fast = a[fast]; }
+    return slow;
+}
+```
+
+## 3-sum
+
+Find all unique triplets that sum to zero. Sort first. Fix the first element `a[i]`, then the
+problem is a two-pointer pair sum for `-a[i]` on the part to its right. Skip equal neighbours so
+each triplet is reported once.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+vector<vector<int>> threeSum(vector<int> a) {
+    sort(a.begin(), a.end());
+    vector<vector<int>> out;
+    int n = a.size();
+    for (int i = 0; i < n; i++) {
+        if (i > 0 && a[i] == a[i - 1]) continue;          // same first element as before
+        int j = i + 1, k = n - 1;
+        while (j < k) {
+            int s = a[i] + a[j] + a[k];
+            if (s < 0) j++;
+            else if (s > 0) k--;
+            else {
+                out.push_back({a[i], a[j], a[k]});
+                j++; k--;
+                while (j < k && a[j] == a[j - 1]) j++;    // skip duplicate middles
+            }
+        }
+    }
+    return out;
+}
+```
+
+O(n^2) time. **4-sum** adds one more fixed index on the outside (O(n^3)); use `long long` for the
+sum, since four large values can overflow an `int`.
+
+## Subarray sum equals K
+
+Count the contiguous subarrays that sum to `k`, where values can be negative (so a sliding window
+does not work). Let `prefix` be the running sum. A subarray ending here sums to `k` exactly when
+some earlier prefix equals `prefix - k`. Keep a map of how many times each prefix sum has
+occurred.
+
+```cpp
+#include <vector>
+#include <unordered_map>
+using namespace std;
+
+int subarraySum(const vector<int>& a, int k) {
+    unordered_map<long long, int> count;
+    count[0] = 1;                    // the empty prefix, for subarrays starting at index 0
+    long long prefix = 0;
+    int total = 0;
+    for (int x : a) {
+        prefix += x;
+        auto it = count.find(prefix - k);
+        if (it != count.end()) total += it->second;
+        count[prefix]++;
+    }
+    return total;
+}
+// {1, 2, 3}, k = 3 -> 2 ({1, 2} and {3})
+```
+
+Prefix sums plus a hash map is one of the most reused patterns in this course.
+
+## Practice
+
+1. Rotate an `n x n` matrix 90 degrees clockwise in place (transpose, then reverse each row).
+2. Set matrix zeros: if a cell is 0, zero its whole row and column.
+3. Longest consecutive sequence in an unsorted array in O(n) with a set.
+4. Group anagrams with a map from sorted word to list of words.
+5. Longest subarray with sum `k` (positive values: sliding window; any values: prefix map of first index).

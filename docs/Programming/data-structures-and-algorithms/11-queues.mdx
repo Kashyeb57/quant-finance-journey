@@ -1,0 +1,221 @@
+---
+title: "11. Queues"
+sidebar_position: 11
+description: Queues from linked lists and circular arrays, deque, a stack from queues and a queue from stacks, first non-repeating character, sliding window maximum and the gas station problem.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Queues
+
+<LecturePlayer from={79} to={84} />
+
+A queue is first in, first out (FIFO), like a line at a counter: you add at the back (`push`) and
+remove from the front (`pop`). Both are O(1). Queues drive breadth-first search in trees and
+graphs, and anything that processes work in arrival order.
+
+## Queue from a linked list
+
+Keep `head` (front) and `tail` (back). Push at the tail, pop at the head.
+
+```cpp
+struct QNode {
+    int val;
+    QNode* next = nullptr;
+    QNode(int v) : val(v) {}
+};
+
+class Queue {
+    QNode* head = nullptr;
+    QNode* tail = nullptr;
+public:
+    void push(int x) {
+        QNode* n = new QNode(x);
+        if (!tail) head = tail = n;
+        else { tail->next = n; tail = n; }
+    }
+    void pop() {
+        if (!head) return;
+        QNode* old = head;
+        head = head->next;
+        if (!head) tail = nullptr;
+        delete old;
+    }
+    int front() const { return head->val; }
+    bool empty() const { return head == nullptr; }
+    ~Queue() { while (head) pop(); }
+};
+```
+
+## Circular queue on an array
+
+A plain array wastes the slots at the front once elements are popped. A circular queue wraps the
+indices around with `% capacity`, so the freed slots get reused.
+
+```cpp
+#include <vector>
+using namespace std;
+
+class CircularQueue {
+    vector<int> buf;
+    int front = 0, count = 0;
+public:
+    CircularQueue(int cap) : buf(cap) {}
+    bool push(int x) {
+        if (count == (int)buf.size()) return false;           // full
+        buf[(front + count) % buf.size()] = x;
+        count++;
+        return true;
+    }
+    bool pop() {
+        if (count == 0) return false;
+        front = (front + 1) % buf.size();
+        count--;
+        return true;
+    }
+    int peek() const { return buf[front]; }
+    bool empty() const { return count == 0; }
+};
+```
+
+## The STL: `queue` and `deque`
+
+`std::queue<int>` gives `push`, `pop`, `front`, `back`, `empty`. `std::deque<int>` (double-ended
+queue) allows push and pop at **both** ends in O(1): `push_front`, `push_back`, `pop_front`,
+`pop_back`. A deque can act as a stack or a queue.
+
+## Queue from two stacks
+
+Push onto an `in` stack. To pop, take from an `out` stack; when `out` is empty, pour all of `in`
+into it, which reverses the order so the oldest element ends up on top. Each element moves at most
+once, so the cost is amortized O(1) per operation.
+
+```cpp
+#include <stack>
+using namespace std;
+
+class QueueFromStacks {
+    stack<int> in, out;
+    void pour() {
+        if (out.empty())
+            while (!in.empty()) { out.push(in.top()); in.pop(); }
+    }
+public:
+    void push(int x) { in.push(x); }
+    int pop() { pour(); int x = out.top(); out.pop(); return x; }
+    int peek() { pour(); return out.top(); }
+    bool empty() const { return in.empty() && out.empty(); }
+};
+```
+
+## Stack from one queue
+
+After pushing a new element at the back, rotate the elements in front of it to the back, one at a
+time. The new element is then at the front, where `pop` takes it. Push is O(n), pop is O(1).
+
+```cpp
+#include <queue>
+using namespace std;
+
+class StackFromQueue {
+    queue<int> q;
+public:
+    void push(int x) {
+        q.push(x);
+        for (int i = 0; i + 1 < (int)q.size(); i++) { q.push(q.front()); q.pop(); }
+    }
+    int pop() { int x = q.front(); q.pop(); return x; }
+    int top() const { return q.front(); }
+    bool empty() const { return q.empty(); }
+};
+```
+
+## First non-repeating character in a stream
+
+Characters arrive one at a time; after each one, report the first character so far that has
+appeared only once. Count each character, and keep a queue of candidates in arrival order. Drop
+candidates from the front once their count goes above one.
+
+```cpp
+#include <string>
+#include <queue>
+#include <vector>
+using namespace std;
+
+string firstUnique(const string& stream) {
+    vector<int> count(26, 0);
+    queue<char> q;
+    string out;
+    for (char c : stream) {
+        count[c - 'a']++;
+        q.push(c);
+        while (!q.empty() && count[q.front() - 'a'] > 1) q.pop();
+        out += q.empty() ? '#' : q.front();     // '#' when there is none
+    }
+    return out;
+}
+// "aabc" -> "a#bb"
+```
+
+## Sliding window maximum
+
+Report the maximum of every window of size `k`. Keep a deque of **indices** whose values are in
+decreasing order. For each new element: drop indices that have left the window from the front,
+drop smaller values from the back (they can never be a maximum while the new element is in the
+window), then push. The front is always the current window's maximum.
+
+```cpp
+#include <vector>
+#include <deque>
+using namespace std;
+
+vector<int> maxSlidingWindow(const vector<int>& a, int k) {
+    deque<int> dq;
+    vector<int> out;
+    for (int i = 0; i < (int)a.size(); i++) {
+        if (!dq.empty() && dq.front() <= i - k) dq.pop_front();       // out of the window
+        while (!dq.empty() && a[dq.back()] <= a[i]) dq.pop_back();   // can never win now
+        dq.push_back(i);
+        if (i >= k - 1) out.push_back(a[dq.front()]);
+    }
+    return out;
+}
+// {1, 3, -1, -3, 5, 3, 6, 7}, k = 3 -> {3, 3, 5, 5, 6, 7}
+```
+
+O(n) overall: each index enters and leaves the deque once.
+
+## Gas station
+
+Stations in a circle; `gas[i]` is the fuel you collect at station `i` and `cost[i]` the fuel to
+reach the next one. Find the starting station from which you can make the full loop, or -1.
+
+Two facts give an O(n) greedy:
+
+1. If total gas is less than total cost, no start works.
+2. If you start at `s` and run dry before reaching `j`, then no station between `s` and `j` can be
+   a start either (you arrived at each of them with fuel at least 0, which only helped). So the
+   next candidate is `j + 1`.
+
+```cpp
+#include <vector>
+using namespace std;
+
+int canCompleteCircuit(const vector<int>& gas, const vector<int>& cost) {
+    int total = 0, tank = 0, start = 0;
+    for (int i = 0; i < (int)gas.size(); i++) {
+        total += gas[i] - cost[i];
+        tank += gas[i] - cost[i];
+        if (tank < 0) { start = i + 1; tank = 0; }   // cannot start at or before i
+    }
+    return total >= 0 ? start : -1;
+}
+```
+
+## Practice
+
+1. Reverse the first `k` elements of a queue.
+2. Interleave the first half of a queue with the second half.
+3. Generate the binary numbers from 1 to `n` with a queue.
+4. Rotten oranges: minutes until every orange rots (multi-source BFS on a grid).
+5. Design a circular deque.

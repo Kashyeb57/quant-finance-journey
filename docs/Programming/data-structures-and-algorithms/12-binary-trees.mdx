@@ -1,0 +1,366 @@
+---
+title: "12. Binary Trees"
+sidebar_position: 12
+description: Tree vocabulary, building a tree, preorder, inorder, postorder and level-order traversal, height, diameter, subtree check, top view, k-th level, lowest common ancestor, distance between nodes, building from traversals and Morris traversal.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Binary Trees
+
+<LecturePlayer from={85} to={97} />
+
+A tree is a hierarchy: one **root** at the top, and every other node has exactly one **parent**.
+In a **binary** tree each node has at most two children, `left` and `right`.
+
+Vocabulary: a **leaf** has no children. The **depth** of a node is its distance from the root;
+the **height** of a tree is the number of levels (some books count edges instead, one less). A
+**subtree** is a node together with everything below it, and it is itself a binary tree. That is
+why almost every tree algorithm is recursive: solve the left subtree, solve the right subtree,
+combine.
+
+Every snippet on this page uses this node:
+
+```cpp
+#include <vector>
+using namespace std;
+
+struct TreeNode {
+    int val;
+    TreeNode* left = nullptr;
+    TreeNode* right = nullptr;
+    TreeNode(int v) : val(v) {}
+};
+
+// build from a preorder list where -1 marks an empty child: {1, 2, -1, -1, 3, 4, -1, -1, 5, -1, -1}
+TreeNode* buildPreorder(const vector<int>& pre, int& i) {
+    if (i >= (int)pre.size() || pre[i] == -1) { i++; return nullptr; }
+    TreeNode* node = new TreeNode(pre[i++]);
+    node->left = buildPreorder(pre, i);
+    node->right = buildPreorder(pre, i);
+    return node;
+}
+```
+
+The example list builds this tree:
+
+```text
+      1
+     / \
+    2   3
+       / \
+      4   5
+```
+
+## Traversals
+
+| Traversal | Order | Example tree |
+|---|---|---|
+| Preorder | node, left, right | 1 2 3 4 5 |
+| Inorder | left, node, right | 2 1 4 3 5 |
+| Postorder | left, right, node | 2 4 5 3 1 |
+| Level order | level by level, left to right | 1 2 3 4 5 |
+
+```cpp
+#include <vector>
+#include <queue>
+using namespace std;
+
+void preorder(TreeNode* n, vector<int>& out) {
+    if (!n) return;
+    out.push_back(n->val);
+    preorder(n->left, out);
+    preorder(n->right, out);
+}
+
+void inorder(TreeNode* n, vector<int>& out) {
+    if (!n) return;
+    inorder(n->left, out);
+    out.push_back(n->val);
+    inorder(n->right, out);
+}
+
+void postorder(TreeNode* n, vector<int>& out) {
+    if (!n) return;
+    postorder(n->left, out);
+    postorder(n->right, out);
+    out.push_back(n->val);
+}
+
+// level order with a queue (breadth-first search); one inner vector per level
+vector<vector<int>> levelOrder(TreeNode* root) {
+    vector<vector<int>> levels;
+    if (!root) return levels;
+    queue<TreeNode*> q;
+    q.push(root);
+    while (!q.empty()) {
+        int size = q.size();                 // nodes on this level
+        levels.push_back({});
+        for (int i = 0; i < size; i++) {
+            TreeNode* n = q.front(); q.pop();
+            levels.back().push_back(n->val);
+            if (n->left) q.push(n->left);
+            if (n->right) q.push(n->right);
+        }
+    }
+    return levels;
+}
+```
+
+Each traversal visits every node once: O(n) time. The recursive ones use O(h) stack space, where
+`h` is the height (O(log n) for a balanced tree, O(n) for a chain).
+
+## Height, count and sum
+
+```cpp
+#include <algorithm>
+using namespace std;
+
+int height(TreeNode* n)    { return n ? 1 + max(height(n->left), height(n->right)) : 0; }
+int countNodes(TreeNode* n) { return n ? 1 + countNodes(n->left) + countNodes(n->right) : 0; }
+int sumNodes(TreeNode* n)   { return n ? n->val + sumNodes(n->left) + sumNodes(n->right) : 0; }
+```
+
+## Identical trees and subtree check
+
+```cpp
+bool sameTree(TreeNode* a, TreeNode* b) {
+    if (!a || !b) return a == b;             // both null is equal, one null is not
+    return a->val == b->val && sameTree(a->left, b->left) && sameTree(a->right, b->right);
+}
+
+bool isSubtree(TreeNode* root, TreeNode* sub) {
+    if (!sub) return true;
+    if (!root) return false;
+    return sameTree(root, sub) || isSubtree(root->left, sub) || isSubtree(root->right, sub);
+}
+```
+
+## Diameter
+
+The diameter is the number of nodes on the longest path between any two nodes. The longest path
+that bends at node `n` goes down its left side and down its right side:
+`height(left) + height(right) + 1`. Computing heights separately for every node would be O(n^2),
+so compute the height and update the best diameter in the same pass.
+
+```cpp
+#include <algorithm>
+using namespace std;
+
+int heightAndDiameter(TreeNode* n, int& best) {
+    if (!n) return 0;
+    int lh = heightAndDiameter(n->left, best);
+    int rh = heightAndDiameter(n->right, best);
+    best = max(best, lh + rh + 1);
+    return 1 + max(lh, rh);
+}
+
+int diameter(TreeNode* root) {
+    int best = 0;
+    heightAndDiameter(root, best);
+    return best;
+}
+```
+
+O(n). "Return one value, update another on the side" is a pattern that appears in many tree
+problems.
+
+## Top view
+
+Give the root horizontal distance 0, a left child `hd - 1` and a right child `hd + 1`. The top
+view shows the first node reached at each horizontal distance. A level-order walk reaches higher
+nodes first, so record a distance only the first time you see it.
+
+```cpp
+#include <vector>
+#include <map>
+#include <queue>
+#include <utility>
+using namespace std;
+
+vector<int> topView(TreeNode* root) {
+    map<int, int> first;                          // hd -> value, kept sorted by hd
+    queue<pair<TreeNode*, int>> q;
+    if (root) q.push({root, 0});
+    while (!q.empty()) {
+        auto [n, hd] = q.front(); q.pop();
+        if (!first.count(hd)) first[hd] = n->val;
+        if (n->left) q.push({n->left, hd - 1});
+        if (n->right) q.push({n->right, hd + 1});
+    }
+    vector<int> out;
+    for (auto& [hd, v] : first) out.push_back(v);
+    return out;
+}
+```
+
+The bottom view is the same walk, but you overwrite the value every time, so the last (lowest)
+node at each distance wins.
+
+## Nodes at level k
+
+```cpp
+#include <vector>
+using namespace std;
+
+void kthLevel(TreeNode* n, int k, vector<int>& out) {
+    if (!n) return;
+    if (k == 1) { out.push_back(n->val); return; }
+    kthLevel(n->left, k - 1, out);
+    kthLevel(n->right, k - 1, out);
+}
+```
+
+## Lowest common ancestor
+
+The lowest common ancestor (LCA) of `p` and `q` is the deepest node that has both below it (a
+node counts as below itself). Search both subtrees: if `p` turns up on one side and `q` on the
+other, the current node is where their paths split.
+
+```cpp
+TreeNode* lca(TreeNode* root, TreeNode* p, TreeNode* q) {
+    if (!root || root == p || root == q) return root;
+    TreeNode* l = lca(root->left, p, q);
+    TreeNode* r = lca(root->right, p, q);
+    if (l && r) return root;          // one on each side
+    return l ? l : r;                 // both on one side, or not found
+}
+```
+
+## Distance between two nodes
+
+The path from `p` to `q` goes up to their LCA and back down, so the distance is
+`depth(LCA to p) + depth(LCA to q)`.
+
+```cpp
+int distFrom(TreeNode* root, int target) {   // edges from root down to target, or -1
+    if (!root) return -1;
+    if (root->val == target) return 0;
+    int l = distFrom(root->left, target);
+    if (l != -1) return l + 1;
+    int r = distFrom(root->right, target);
+    return r == -1 ? -1 : r + 1;
+}
+
+TreeNode* lcaByValue(TreeNode* root, int a, int b) {
+    if (!root || root->val == a || root->val == b) return root;
+    TreeNode* l = lcaByValue(root->left, a, b);
+    TreeNode* r = lcaByValue(root->right, a, b);
+    if (l && r) return root;
+    return l ? l : r;
+}
+
+int nodeDistance(TreeNode* root, int a, int b) {
+    TreeNode* anc = lcaByValue(root, a, b);
+    return distFrom(anc, a) + distFrom(anc, b);
+}
+```
+
+**K-th ancestor** works the same way: on the way back up from the node, count the levels and
+report the node where the count hits `k`.
+
+## Build a tree from preorder and inorder
+
+The first preorder value is the root. Find it in the inorder list: everything before it is the
+left subtree, everything after it the right subtree. Recurse on each part. A hash map from value
+to inorder index makes each lookup O(1), so the whole build is O(n) (values must be unique).
+
+```cpp
+#include <vector>
+#include <unordered_map>
+using namespace std;
+
+TreeNode* buildHelper(const vector<int>& pre, int& p, int lo, int hi, unordered_map<int, int>& pos) {
+    if (lo > hi) return nullptr;
+    TreeNode* node = new TreeNode(pre[p++]);
+    int mid = pos[node->val];
+    node->left = buildHelper(pre, p, lo, mid - 1, pos);
+    node->right = buildHelper(pre, p, mid + 1, hi, pos);
+    return node;
+}
+
+TreeNode* buildTree(const vector<int>& pre, const vector<int>& in) {
+    unordered_map<int, int> pos;
+    for (int i = 0; i < (int)in.size(); i++) pos[in[i]] = i;
+    int p = 0;
+    return buildHelper(pre, p, 0, (int)in.size() - 1, pos);
+}
+```
+
+## Maximum width
+
+The width of a level is the distance between its leftmost and rightmost nodes, counting the gaps.
+Number the nodes like an array heap (root `i`, children `2i + 1` and `2i + 2`). Subtract the first
+index of each level before doubling so the numbers do not overflow on deep trees.
+
+```cpp
+#include <queue>
+#include <utility>
+#include <algorithm>
+using namespace std;
+
+int widthOfTree(TreeNode* root) {
+    if (!root) return 0;
+    unsigned long long best = 0;
+    queue<pair<TreeNode*, unsigned long long>> q;
+    q.push({root, 0});
+    while (!q.empty()) {
+        int size = q.size();
+        unsigned long long first = q.front().second, last = first;
+        for (int i = 0; i < size; i++) {
+            auto [n, idx] = q.front(); q.pop();
+            idx -= first;
+            last = idx;
+            if (n->left) q.push({n->left, 2 * idx + 1});
+            if (n->right) q.push({n->right, 2 * idx + 2});
+        }
+        best = max(best, last + 1);
+    }
+    return (int)best;
+}
+```
+
+## Morris inorder traversal (O(1) space)
+
+The recursive and stack-based inorder walks use O(h) memory. Morris traversal uses none: before
+going into a left subtree, it makes the rightmost node of that subtree point back to the current
+node (a temporary "thread"), so it can climb back up later. When it reaches the thread a second
+time, it removes it.
+
+```cpp
+#include <vector>
+using namespace std;
+
+vector<int> morrisInorder(TreeNode* root) {
+    vector<int> out;
+    TreeNode* cur = root;
+    while (cur) {
+        if (!cur->left) {
+            out.push_back(cur->val);
+            cur = cur->right;
+            continue;
+        }
+        TreeNode* pred = cur->left;                     // rightmost node of the left subtree
+        while (pred->right && pred->right != cur) pred = pred->right;
+        if (!pred->right) {                             // first visit: add the thread, go left
+            pred->right = cur;
+            cur = cur->left;
+        } else {                                        // second visit: remove it, take cur
+            pred->right = nullptr;
+            out.push_back(cur->val);
+            cur = cur->right;
+        }
+    }
+    return out;
+}
+```
+
+O(n) time, O(1) extra space, and the tree is left exactly as it was.
+
+## Practice
+
+1. Mirror (invert) a binary tree.
+2. Check whether a tree is height-balanced in one O(n) pass.
+3. Print the left view and the right view.
+4. Zigzag level order traversal.
+5. Transform a tree so each node holds the sum of its original subtrees (sum tree).

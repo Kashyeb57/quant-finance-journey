@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import Link from '@docusaurus/Link';
 import useGlobalData from '@docusaurus/useGlobalData';
 import styles from './styles.module.css';
@@ -31,14 +31,13 @@ function TopicStatus({ to, drafts, sections }) {
 }
 
 /*
- * Tutorial Hub — a roadmap-style visual index of the docs.
- * Each field is a card with a short blurb; each topic links to its own deep-dive page.
+ * Tutorial Hub — subjects on the left; the active subject's topics ride a 3D ")" arc on the right.
+ * Each topic links to its own deep-dive page.
  */
 
 const FIELDS = [
   {
     name: 'Finance',
-    color: '#16a34a',
     blurb: 'Markets, instruments & risk — from derivatives to valuation.',
     topics: [
       { label: 'Quant Finance Bootcamp', to: '/docs/Finance/Quant_Finance_Bootcamp/introduction' },
@@ -52,7 +51,6 @@ const FIELDS = [
   },
   {
     name: 'Mathematics',
-    color: '#7c3aed',
     blurb: 'The mathematical backbone — algebra through stochastic calculus.',
     topics: [
       { label: 'Calculus', to: '/docs/Calculus-Notes' },
@@ -67,7 +65,6 @@ const FIELDS = [
   },
   {
     name: 'Statistics',
-    color: '#2563eb',
     blurb: 'Drawing conclusions from data — inference through time series.',
     topics: [
       { label: 'Descriptive Statistics', to: '/docs/Statistics/descriptive-statistics' },
@@ -81,7 +78,6 @@ const FIELDS = [
   },
   {
     name: 'Probability',
-    color: '#0ea5e9',
     blurb: 'Modeling uncertainty — from foundations to stochastic processes.',
     topics: [
       { label: 'Probability Foundations', to: '/docs/Probability/foundations' },
@@ -93,7 +89,6 @@ const FIELDS = [
   },
   {
     name: 'Economics',
-    color: '#d97706',
     blurb: 'The forces behind markets — micro, macro & policy.',
     topics: [
       { label: 'Microeconomics', to: '/docs/Economics/microeconomics' },
@@ -104,7 +99,6 @@ const FIELDS = [
   },
   {
     name: 'Programming',
-    color: '#0891b2',
     blurb: 'Building it — Python, algorithms & systems.',
     topics: [
       { label: 'Python', to: '/docs/Programming/Python' },
@@ -117,7 +111,6 @@ const FIELDS = [
   },
   {
     name: 'Machine Learning',
-    color: '#db2777',
     blurb: 'Learning from data — models, deep learning & alpha.',
     topics: [
       { label: 'ML Foundations', to: '/docs/Machine_Learning/foundations' },
@@ -133,38 +126,137 @@ const FIELDS = [
   },
 ];
 
+const pad = (n) => String(n).padStart(2, '0');
+
+// The ")" console: an arc of radius R centred at (CX, H/2) inside the 3D scene.
+const R = 300;
+const CX = 30;
+const H = 600;
+const rad = (deg) => (deg * Math.PI) / 180;
+const onArc = (r, deg) => [CX + r * Math.cos(rad(deg)), H / 2 + r * Math.sin(rad(deg))];
+function arc(r, from, to) {
+  const [x1, y1] = onArc(r, from);
+  const [x2, y2] = onArc(r, to);
+  return `M${x1} ${y1} A${r} ${r} 0 0 1 ${x2} ${y2}`;
+}
+
 export default function TutorialHub() {
   const { drafts, sections } = useReadiness();
+  const [active, setActive] = useState(0);
+  const tabs = useRef([]);
+  const stage = useRef(null);
+  const f = FIELDS[active];
+
+  // Vertical tablist: arrows/Home/End change subject and keep focus on it.
+  function onKeyDown(e) {
+    const last = FIELDS.length - 1;
+    const next = { ArrowDown: active + 1, ArrowRight: active + 1, ArrowUp: active - 1,
+      ArrowLeft: active - 1, Home: 0, End: last }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    const i = Math.max(0, Math.min(last, next));
+    setActive(i);
+    tabs.current[i]?.focus();
+  }
+
+  // The console leans toward the pointer. CSS variables, so moving the mouse never re-renders React.
+  function onPointerMove(e) {
+    const el = stage.current;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    el.style.setProperty('--px', (x - 0.5).toFixed(3));
+    el.style.setProperty('--py', (y - 0.5).toFixed(3));
+    el.style.setProperty('--lx', `${(x * 100).toFixed(1)}%`);
+    el.style.setProperty('--ly', `${(y * 100).toFixed(1)}%`);
+  }
+  function onPointerLeave() {
+    stage.current.style.setProperty('--px', '0');
+    stage.current.style.setProperty('--py', '0');
+  }
+
   return (
     <div className={styles.wrap}>
       <p className={styles.intro}>
-        Pick a subject, then click any topic to deep-dive into its notes. Every topic has its
-        own page — a growing library of everything on the quant path.
+        Pick a subject on the left; its topics line up on the arc. Every topic has its own page — a
+        growing library of everything on the quant path.
       </p>
       <p className={styles.legend}>
         <span className={styles.statusDraft}>In progress</span> topics are outlines with what&rsquo;s
         planned and where to learn it meanwhile; every other topic is written. Section topics show
         how many notes they hold.
       </p>
-      <div className={styles.grid}>
-        {FIELDS.map((f) => (
-          <div key={f.name} className={styles.card} style={{ ['--field']: f.color }}>
-            <div className={styles.cardTitle}>{f.name}</div>
-            <div className={styles.blurb}>{f.blurb}</div>
-            <ul className={styles.list}>
-              {f.topics.map((t) => (
-                <li key={t.to} className={styles.item}>
-                  <Link className={styles.link} to={t.to}>
-                    <span className={styles.dot} />
-                    <span className={styles.topicLabel}>{t.label}</span>
-                    <TopicStatus to={t.to} drafts={drafts} sections={sections} />
-                    <span className={styles.go}>{'→'}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+
+      <div
+        ref={stage}
+        className={styles.stage}
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
+      >
+        <div className={styles.scene}>
+          <div className={styles.sway}>
+            <div className={styles.rig}>
+              <svg className={styles.arcSvg} viewBox={`0 0 ${CX + R + 20} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+                <path className={styles.arcLine} d={arc(R, -72, 72)} />
+              </svg>
+
+              {/* subjects sit inside the curve, on the arc's left */}
+              <div
+                role="tablist"
+                aria-label="Subjects"
+                aria-orientation="vertical"
+                className={styles.subjects}
+                onKeyDown={onKeyDown}
+              >
+                {FIELDS.map((s, i) => (
+                  <button
+                    key={s.name}
+                    ref={(el) => { tabs.current[i] = el; }}
+                    type="button"
+                    role="tab"
+                    id={`subj-${i}`}
+                    aria-selected={i === active}
+                    aria-controls="subj-panel"
+                    tabIndex={i === active ? 0 : -1}
+                    className={styles.subject}
+                    onClick={() => setActive(i)}
+                  >
+                    <span className={styles.subjectNum}>{pad(i + 1)}</span>
+                    <span className={styles.subjectName}>{s.name}</span>
+                    <span className={styles.subjectCount}>{s.topics.length}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* topics ride the arc's right side */}
+              <section
+                id="subj-panel"
+                role="tabpanel"
+                aria-labelledby={`subj-${active}`}
+                className={styles.panel}
+              >
+                <ul key={f.name} className={styles.topics}>
+                  {f.topics.map((t, k) => (
+                    <li key={t.to}>
+                      <Link
+                        className={styles.topic}
+                        to={t.to}
+                        style={{ '--i': k - (f.topics.length - 1) / 2, '--k': k }}
+                      >
+                        <span className={styles.topicDot} />
+                        <span className={styles.card}>
+                          <span className={styles.topicLabel}>{t.label}</span>
+                          <TopicStatus to={t.to} drafts={drafts} sections={sections} />
+                          <span className={styles.go}>{'→'}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
           </div>
-        ))}
+        </div>
       </div>
     </div>
   );

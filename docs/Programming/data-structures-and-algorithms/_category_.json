@@ -1,0 +1,10 @@
+{
+  "label": "Data Structures & Algorithms",
+  "position": 3,
+  "link": {
+    "type": "generated-index",
+    "title": "Data Structures & Algorithms",
+    "slug": "/Programming/data-structures-and-algorithms",
+    "description": "A complete DSA course in C++, from loops and arrays to graphs and dynamic programming. Fifteen chapters, each with the idea behind every pattern, working code and its time and space cost."
+  }
+}

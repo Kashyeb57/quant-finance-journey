@@ -1,0 +1,265 @@
+---
+title: "3. Binary Search"
+sidebar_position: 3
+description: Iterative and recursive binary search, rotated arrays, peak element, single element, and binary search on the answer (book allocation, painter's partition, aggressive cows).
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Binary Search
+
+<LecturePlayer from={17} to={23} />
+
+Binary search finds a value in a **sorted** array by checking the middle and throwing away the
+half that cannot contain it. Every step halves the search space, so `n` elements take about
+`log2(n)` steps: a million elements need about 20 comparisons.
+
+## The basic search
+
+```cpp
+#include <vector>
+using namespace std;
+
+int binarySearch(const vector<int>& a, int target) {
+    int lo = 0, hi = (int)a.size() - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;   // same as (lo+hi)/2 but cannot overflow
+        if (a[mid] == target) return mid;
+        if (a[mid] < target) lo = mid + 1;   // target is to the right
+        else hi = mid - 1;                   // target is to the left
+    }
+    return -1;
+}
+
+int binarySearchRec(const vector<int>& a, int target, int lo, int hi) {
+    if (lo > hi) return -1;
+    int mid = lo + (hi - lo) / 2;
+    if (a[mid] == target) return mid;
+    if (a[mid] < target) return binarySearchRec(a, target, mid + 1, hi);
+    return binarySearchRec(a, target, lo, mid - 1);
+}
+```
+
+Time O(log n). Space O(1) for the loop, O(log n) for the recursive version (its call stack).
+
+Write `lo + (hi - lo) / 2`, not `(lo + hi) / 2`: if `lo` and `hi` are both near the `int`
+limit, their sum overflows.
+
+**The invariant.** If the target exists, it is always inside `[lo, hi]`. Every update keeps that
+true, and the loop stops when the range is empty. Thinking in invariants is how you get the
+`<` versus `<=` and `mid` versus `mid - 1` details right.
+
+### First and last position
+
+To find the first occurrence of a value that repeats, do not stop at a match: record it and keep
+searching left. For the last occurrence, keep searching right.
+
+```cpp
+#include <vector>
+using namespace std;
+
+int firstOccurrence(const vector<int>& a, int target) {
+    int lo = 0, hi = (int)a.size() - 1, ans = -1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] >= target) {
+            if (a[mid] == target) ans = mid;
+            hi = mid - 1;
+        } else lo = mid + 1;
+    }
+    return ans;
+}
+```
+
+The STL has this built in: `lower_bound(a.begin(), a.end(), x)` returns the first position with a
+value not less than `x`, and `upper_bound` the first position with a value greater than `x`.
+
+## Search in a rotated sorted array
+
+A sorted array rotated at an unknown point, such as `{4, 5, 6, 7, 0, 1, 2}`. At any `mid`, at
+least one half is still sorted. Find which half that is, then check whether the target falls in
+its range; if it does, search there, otherwise search the other half.
+
+```cpp
+#include <vector>
+using namespace std;
+
+int searchRotated(const vector<int>& a, int target) {
+    int lo = 0, hi = (int)a.size() - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] == target) return mid;
+        if (a[lo] <= a[mid]) {                        // left half is sorted
+            if (a[lo] <= target && target < a[mid]) hi = mid - 1;
+            else lo = mid + 1;
+        } else {                                      // right half is sorted
+            if (a[mid] < target && target <= a[hi]) lo = mid + 1;
+            else hi = mid - 1;
+        }
+    }
+    return -1;
+}
+```
+
+## Peak element in a mountain array
+
+The array rises then falls; return the index of the top. If `a[mid] < a[mid + 1]` you are on the
+rising side, so the peak is to the right. Otherwise you are at the peak or past it.
+
+```cpp
+#include <vector>
+using namespace std;
+
+int peakIndex(const vector<int>& a) {
+    int lo = 0, hi = (int)a.size() - 1;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (a[mid] < a[mid + 1]) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}
+```
+
+Note the different loop: `lo < hi` and `hi = mid`, because `mid` itself may be the answer. The
+loop ends when the range has one element, which is the peak.
+
+## Single element in a sorted array
+
+Every value appears twice except one, e.g. `{1, 1, 2, 3, 3, 4, 4}`. Before the single element,
+pairs start at even indices; after it, at odd indices. So look at an even `mid`: if `a[mid]`
+equals `a[mid + 1]`, the pairs are still aligned and the single element is to the right.
+
+```cpp
+#include <vector>
+using namespace std;
+
+int singleElement(const vector<int>& a) {
+    int lo = 0, hi = (int)a.size() - 1;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (mid % 2 == 1) mid--;            // make mid even
+        if (a[mid] == a[mid + 1]) lo = mid + 2;
+        else hi = mid;
+    }
+    return a[lo];
+}
+```
+
+## Binary search on the answer
+
+Sometimes the array is not what you search. Instead you search the **range of possible answers**
+and ask a yes/no question about each candidate. This works whenever the answers are monotonic:
+if the answer `x` is feasible, every larger (or every smaller) value is feasible too.
+
+The template:
+
+1. Find the smallest and largest possible answer.
+2. Write `isPossible(x)`, usually a greedy O(n) check.
+3. Binary search for the boundary between "no" and "yes".
+
+### Book allocation
+
+`n` books with page counts, `m` students. Each student gets a contiguous run of books and every
+book goes to someone. Minimise the largest number of pages any student reads.
+
+If students can manage with a limit of `x` pages, they can manage with any larger limit, so
+search the limit. The smallest sensible limit is the biggest single book; the largest is the
+total.
+
+```cpp
+#include <vector>
+#include <numeric>
+#include <algorithm>
+using namespace std;
+
+// can m students read all books if nobody reads more than `limit` pages?
+bool canAllocate(const vector<int>& pages, int m, long long limit) {
+    int students = 1;
+    long long load = 0;
+    for (int p : pages) {
+        if (p > limit) return false;
+        if (load + p > limit) { students++; load = p; }   // start the next student
+        else load += p;
+    }
+    return students <= m;
+}
+
+long long allocateBooks(const vector<int>& pages, int m) {
+    if (m > (int)pages.size()) return -1;   // someone would get no book
+    long long lo = *max_element(pages.begin(), pages.end());
+    long long hi = accumulate(pages.begin(), pages.end(), 0LL);
+    long long ans = hi;
+    while (lo <= hi) {
+        long long mid = lo + (hi - lo) / 2;
+        if (canAllocate(pages, m, mid)) { ans = mid; hi = mid - 1; }   // try smaller
+        else lo = mid + 1;
+    }
+    return ans;
+}
+// pages {12, 34, 67, 90}, m = 2 -> 113 ({12, 34, 67} and {90})
+```
+
+Time O(n log(sum)). **Painter's partition** (boards of different lengths, `k` painters, each paints
+a contiguous run, minimise the time) is the same problem with different names.
+
+### Aggressive cows
+
+Stalls at positions on a line, `c` cows. Place the cows to make the smallest gap between any two
+as large as possible. Here the question flips: if a gap of `d` is achievable, any smaller gap is
+too, so we look for the **largest** feasible `d`. Sort the stalls and place greedily: put a cow
+in the first stall, then in the next stall at least `d` further on.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+bool canPlace(const vector<int>& stalls, int cows, int d) {
+    int placed = 1, last = stalls[0];
+    for (int i = 1; i < (int)stalls.size(); i++) {
+        if (stalls[i] - last >= d) {
+            placed++;
+            last = stalls[i];
+            if (placed == cows) return true;
+        }
+    }
+    return placed >= cows;
+}
+
+int aggressiveCows(vector<int> stalls, int cows) {
+    sort(stalls.begin(), stalls.end());
+    int lo = 1, hi = stalls.back() - stalls.front(), ans = 0;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (canPlace(stalls, cows, mid)) { ans = mid; lo = mid + 1; }   // try bigger
+        else hi = mid - 1;
+    }
+    return ans;
+}
+// stalls {1, 2, 8, 4, 9}, cows = 3 -> 3 (positions 1, 4, 8)
+```
+
+### Square root without `sqrt`
+
+The same pattern on numbers: the answer is the largest `x` with `x * x <= n`.
+
+```cpp
+int floorSqrt(int n) {
+    long long lo = 0, hi = n, ans = 0;
+    while (lo <= hi) {
+        long long mid = lo + (hi - lo) / 2;
+        if (mid * mid <= n) { ans = mid; lo = mid + 1; }
+        else hi = mid - 1;
+    }
+    return (int)ans;
+}
+```
+
+## Practice
+
+1. Find the minimum in a rotated sorted array.
+2. Count occurrences of a value in a sorted array in O(log n).
+3. Koko eating bananas: the minimum eating speed to finish all piles within `h` hours.
+4. Find the k-th missing positive number.
+5. Median of two sorted arrays (hard: binary search on the partition).

@@ -1,0 +1,291 @@
+---
+title: "13. Binary Search Trees"
+sidebar_position: 13
+description: The BST property, search, insert and delete, validating a BST, building a balanced BST, k-th smallest, BST from preorder, merging two BSTs, recovering a swapped BST, the largest BST in a tree, and a BST iterator.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Binary Search Trees
+
+<LecturePlayer from={98} to={110} />
+
+A binary search tree (BST) is a binary tree with one rule at every node: every value in the left
+subtree is smaller than the node, and every value in the right subtree is larger. Two
+consequences drive everything in this chapter:
+
+1. **Search is binary search.** Compare with the node and go left or right, discarding a whole
+   subtree each time. That costs O(h), where `h` is the height.
+2. **Inorder traversal visits the values in sorted order.**
+
+A balanced BST has height O(log n), so search, insert and delete are O(log n). Insert sorted data
+into a plain BST and it becomes a chain with height n, and every operation degrades to O(n).
+Self-balancing trees (AVL, red-black) fix that automatically; `std::set` and `std::map` are
+red-black trees.
+
+```cpp
+#include <vector>
+using namespace std;
+
+struct TreeNode {
+    int val;
+    TreeNode* left = nullptr;
+    TreeNode* right = nullptr;
+    TreeNode(int v) : val(v) {}
+};
+
+void inorder(TreeNode* n, vector<int>& out) {
+    if (!n) return;
+    inorder(n->left, out);
+    out.push_back(n->val);
+    inorder(n->right, out);
+}
+```
+
+## Search and insert
+
+```cpp
+TreeNode* searchBST(TreeNode* root, int key) {
+    while (root && root->val != key)
+        root = key < root->val ? root->left : root->right;
+    return root;
+}
+
+TreeNode* insertBST(TreeNode* root, int key) {
+    if (!root) return new TreeNode(key);
+    if (key < root->val) root->left = insertBST(root->left, key);
+    else if (key > root->val) root->right = insertBST(root->right, key);
+    return root;   // duplicates are ignored
+}
+```
+
+## Delete
+
+Three cases for the node being removed:
+
+1. **No children:** just remove it.
+2. **One child:** replace the node with that child.
+3. **Two children:** copy in its **inorder successor** (the smallest value in its right subtree),
+   then delete that successor from the right subtree. The successor has no left child, so that
+   second delete is case 1 or 2.
+
+```cpp
+TreeNode* deleteBST(TreeNode* root, int key) {
+    if (!root) return nullptr;
+    if (key < root->val) root->left = deleteBST(root->left, key);
+    else if (key > root->val) root->right = deleteBST(root->right, key);
+    else {
+        if (!root->left || !root->right) {           // cases 1 and 2
+            TreeNode* child = root->left ? root->left : root->right;
+            delete root;
+            return child;
+        }
+        TreeNode* succ = root->right;                // case 3
+        while (succ->left) succ = succ->left;
+        root->val = succ->val;
+        root->right = deleteBST(root->right, succ->val);
+    }
+    return root;
+}
+```
+
+## Validate a BST
+
+Checking only that each node is bigger than its left child and smaller than its right child is
+**not enough**: a value deep in the left subtree could still be bigger than the root. Pass down the
+allowed range instead. Going left narrows the upper bound; going right narrows the lower bound.
+
+```cpp
+#include <climits>
+
+bool isValidBST(TreeNode* n, long long lo = LLONG_MIN, long long hi = LLONG_MAX) {
+    if (!n) return true;
+    if (n->val <= lo || n->val >= hi) return false;
+    return isValidBST(n->left, lo, n->val) && isValidBST(n->right, n->val, hi);
+}
+```
+
+## Build a balanced BST from a sorted array
+
+Make the middle element the root, so each side gets half of the values, and recurse.
+
+```cpp
+#include <vector>
+using namespace std;
+
+TreeNode* sortedToBST(const vector<int>& a, int lo, int hi) {
+    if (lo > hi) return nullptr;
+    int mid = lo + (hi - lo) / 2;
+    TreeNode* node = new TreeNode(a[mid]);
+    node->left = sortedToBST(a, lo, mid - 1);
+    node->right = sortedToBST(a, mid + 1, hi);
+    return node;
+}
+```
+
+**Balance an existing BST** in O(n): take its inorder traversal (a sorted array) and rebuild with
+the function above.
+
+## K-th smallest element
+
+Inorder visits values in sorted order, so count nodes as you visit them and stop at `k`.
+
+```cpp
+void kthHelper(TreeNode* n, int& k, int& ans) {
+    if (!n || k == 0) return;
+    kthHelper(n->left, k, ans);
+    if (k > 0 && --k == 0) { ans = n->val; return; }
+    kthHelper(n->right, k, ans);
+}
+
+int kthSmallest(TreeNode* root, int k) {
+    int ans = -1;
+    kthHelper(root, k, ans);
+    return ans;
+}
+```
+
+## LCA in a BST
+
+Easier than in a general binary tree: if both values are smaller than the node, the LCA is on the
+left; if both are larger, on the right; otherwise the paths split here.
+
+```cpp
+TreeNode* lcaBST(TreeNode* root, int a, int b) {
+    while (root) {
+        if (a < root->val && b < root->val) root = root->left;
+        else if (a > root->val && b > root->val) root = root->right;
+        else return root;
+    }
+    return nullptr;
+}
+```
+
+## BST from a preorder traversal
+
+The first value is the root. Then each value belongs in the subtree whose range contains it.
+Building with an upper bound lets each value be placed in a single pass, O(n).
+
+```cpp
+#include <vector>
+#include <climits>
+using namespace std;
+
+TreeNode* fromPreorder(const vector<int>& pre, int& i, int bound) {
+    if (i == (int)pre.size() || pre[i] > bound) return nullptr;
+    TreeNode* node = new TreeNode(pre[i++]);
+    node->left = fromPreorder(pre, i, node->val);    // left values are below this node
+    node->right = fromPreorder(pre, i, bound);
+    return node;
+}
+// call with i = 0, bound = INT_MAX; {8, 5, 1, 7, 10, 12}
+```
+
+## Merge two BSTs
+
+Inorder-traverse both into sorted arrays, merge the two arrays with two pointers, and build a
+balanced BST from the result. O(m + n).
+
+```cpp
+#include <vector>
+using namespace std;
+
+TreeNode* mergeBSTs(TreeNode* a, TreeNode* b) {
+    vector<int> x, y, all;
+    inorder(a, x);
+    inorder(b, y);
+    int i = 0, j = 0;
+    while (i < (int)x.size() || j < (int)y.size()) {
+        if (j == (int)y.size() || (i < (int)x.size() && x[i] <= y[j])) all.push_back(x[i++]);
+        else all.push_back(y[j++]);
+    }
+    return sortedToBST(all, 0, (int)all.size() - 1);
+}
+```
+
+## Recover a BST with two swapped nodes
+
+Two node values were swapped by mistake. The inorder sequence is then sorted except for one or
+two "drops", where a value is smaller than the one before it. The first wrong node is the larger
+value at the first drop; the second is the smaller value at the last drop. Swap them back.
+
+```cpp
+#include <utility>
+using namespace std;
+
+void findSwapped(TreeNode* n, TreeNode*& prev, TreeNode*& first, TreeNode*& second) {
+    if (!n) return;
+    findSwapped(n->left, prev, first, second);
+    if (prev && prev->val > n->val) {      // a drop in the sorted order
+        if (!first) first = prev;
+        second = n;
+    }
+    prev = n;
+    findSwapped(n->right, prev, first, second);
+}
+
+void recoverTree(TreeNode* root) {
+    TreeNode *prev = nullptr, *first = nullptr, *second = nullptr;
+    findSwapped(root, prev, first, second);
+    if (first && second) swap(first->val, second->val);
+}
+```
+
+## Largest BST inside a binary tree
+
+Find the size of the largest subtree that is a valid BST. Work bottom-up: each node asks its
+children for (is it a BST, its size, its min, its max). The node's subtree is a BST if both
+children are and `left max < node < right min`.
+
+```cpp
+#include <climits>
+#include <algorithm>
+using namespace std;
+
+struct Info { bool bst; int size, mn, mx; };
+
+Info largestBSTHelper(TreeNode* n, int& best) {
+    if (!n) return {true, 0, INT_MAX, INT_MIN};
+    Info l = largestBSTHelper(n->left, best);
+    Info r = largestBSTHelper(n->right, best);
+    if (l.bst && r.bst && l.mx < n->val && n->val < r.mn) {
+        int size = l.size + r.size + 1;
+        best = max(best, size);
+        return {true, size, min(l.mn, n->val), max(r.mx, n->val)};
+    }
+    return {false, 0, 0, 0};
+}
+```
+
+## BST iterator
+
+Iterate a BST in sorted order with `next()` and `hasNext()`, using O(h) memory. Keep a stack of the
+path of left children; `next()` pops the smallest, then pushes the left path of its right child.
+
+```cpp
+#include <stack>
+using namespace std;
+
+class BSTIterator {
+    stack<TreeNode*> st;
+    void pushLeft(TreeNode* n) { while (n) { st.push(n); n = n->left; } }
+public:
+    BSTIterator(TreeNode* root) { pushLeft(root); }
+    bool hasNext() const { return !st.empty(); }
+    int next() {
+        TreeNode* n = st.top(); st.pop();
+        pushLeft(n->right);
+        return n->val;
+    }
+};
+```
+
+Each node is pushed and popped once, so `next()` is amortized O(1).
+
+## Practice
+
+1. Find the floor and ceiling of a value in a BST.
+2. Inorder successor of a given node.
+3. Two sum in a BST (two iterators, one forward and one backward).
+4. Convert a BST to a sorted doubly linked list in place.
+5. Count the nodes whose values lie in a range `[lo, hi]`.

@@ -1,0 +1,296 @@
+---
+title: "1. C++ Foundations"
+sidebar_position: 1
+description: Variables, conditionals, loops, pattern printing, functions, binary numbers and bitwise operators in C++.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# C++ Foundations
+
+<LecturePlayer from={1} to={7} />
+
+Everything in this course is written in C++. This chapter covers the small part of the language
+that the rest of the course leans on.
+
+## From problem to program
+
+Before writing code, write the steps in plain language (pseudocode) or draw them as a flowchart:
+start, read input, decide, repeat, print, stop. If the steps are wrong on paper, the code will be
+wrong too. Example, the largest of three numbers:
+
+```text
+read a, b, c
+if a >= b and a >= c: print a
+else if b >= c:       print b
+else:                 print c
+```
+
+## A first program
+
+```cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int a, b;
+    cin >> a >> b;            // read two integers
+    cout << a + b << endl;    // print their sum
+    return 0;
+}
+```
+
+`#include <iostream>` brings in input and output. `main` is where every program starts.
+`cin >>` reads, `cout <<` prints.
+
+## Variables and data types
+
+| Type | Holds | Typical size |
+|---|---|---|
+| `int` | whole numbers, about -2.1e9 to 2.1e9 | 4 bytes |
+| `long long` | whole numbers, about -9.2e18 to 9.2e18 | 8 bytes |
+| `float` / `double` | decimals (double is more precise) | 4 / 8 bytes |
+| `char` | one character, stored as a number (ASCII) | 1 byte |
+| `bool` | `true` or `false` | 1 byte |
+
+Two things trip people up early:
+
+- **Integer division drops the fraction.** `7 / 2` is `3`. Write `7.0 / 2` to get `3.5`.
+- **Overflow is silent.** `int x = 50000 * 50000;` does not fit in an `int`. Use `long long`
+  when a product or sum can pass about two billion.
+
+```cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int i = 7;
+    double d = i / 2;          // 3: the division happened in int first
+    double e = (double)i / 2;  // 3.5: cast before dividing
+    char c = 'A';
+    cout << d << " " << e << " " << (int)c << endl;  // 3 3.5 65
+    return 0;
+}
+```
+
+## Conditionals
+
+```cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int marks;
+    cin >> marks;
+    if (marks >= 90)      cout << "A";
+    else if (marks >= 75) cout << "B";
+    else                  cout << "C";
+
+    // ternary operator: condition ? value_if_true : value_if_false
+    cout << (marks % 2 == 0 ? " even" : " odd") << endl;
+    return 0;
+}
+```
+
+## Loops
+
+Use `for` when you know how many times to repeat, `while` when you repeat until a condition
+changes, and `do while` when the body must run at least once.
+
+```cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n = 5;
+
+    int sum = 0;
+    for (int i = 1; i <= n; i++) sum += i;       // 1 + 2 + ... + n
+    cout << sum << endl;                         // 15
+
+    int x = 1234, digits = 0;
+    while (x > 0) { x /= 10; digits++; }         // count digits
+    cout << digits << endl;                      // 4
+
+    // is n prime? only test divisors up to sqrt(n)
+    bool prime = n > 1;
+    for (int d = 2; d * d <= n; d++)
+        if (n % d == 0) { prime = false; break; }
+    cout << (prime ? "prime" : "not prime") << endl;
+    return 0;
+}
+```
+
+`break` leaves the loop now. `continue` skips to the next iteration.
+
+## Pattern printing
+
+Pattern problems train you to turn a picture into loop bounds. The outer loop picks the row, the
+inner loops print what that row needs. Work out, for row `i`, how many spaces and how many
+symbols it has.
+
+```cpp
+#include <iostream>
+using namespace std;
+
+int main() {
+    int n = 4;
+
+    // right triangle of stars
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= i; j++) cout << "* ";
+        cout << "\n";
+    }
+
+    // centred pyramid: row i has (n - i) spaces then (2i - 1) stars
+    for (int i = 1; i <= n; i++) {
+        for (int s = 0; s < n - i; s++) cout << " ";
+        for (int j = 0; j < 2 * i - 1; j++) cout << "*";
+        cout << "\n";
+    }
+
+    // number triangle: 1, 1 2, 1 2 3 ...
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= i; j++) cout << j << " ";
+        cout << "\n";
+    }
+
+    // floyd's triangle: a running counter
+    int k = 1;
+    for (int i = 1; i <= n; i++) {
+        for (int j = 1; j <= i; j++) cout << k++ << " ";
+        cout << "\n";
+    }
+    return 0;
+}
+```
+
+Output of the pyramid for `n = 4`:
+
+```text
+   *
+  ***
+ *****
+*******
+```
+
+## Functions
+
+A function packages a step you reuse. Arguments are copied in (pass by value) unless you ask for a
+reference with `&`, which lets the function change the caller's variable.
+
+```cpp
+#include <iostream>
+using namespace std;
+
+long long factorial(int n) {
+    long long result = 1;
+    for (int i = 2; i <= n; i++) result *= i;
+    return result;
+}
+
+// nCr = n! / (r! (n-r)!)
+long long nCr(int n, int r) {
+    return factorial(n) / (factorial(r) * factorial(n - r));
+}
+
+void swapByValue(int a, int b) { int t = a; a = b; b = t; }      // caller sees no change
+void swapByRef(int &a, int &b) { int t = a; a = b; b = t; }      // caller's values swap
+
+int main() {
+    cout << nCr(5, 2) << endl;   // 10
+    int x = 1, y = 2;
+    swapByValue(x, y); cout << x << y << endl;   // 12
+    swapByRef(x, y);   cout << x << y << endl;   // 21
+    return 0;
+}
+```
+
+Every call gets its own stack frame holding its parameters and local variables. The frame is
+thrown away when the function returns. This matters again in the recursion chapter.
+
+## Binary numbers
+
+Computers store integers in base 2. Each bit is a power of two: `1011` is
+`8 + 0 + 2 + 1 = 11`.
+
+```cpp
+#include <iostream>
+using namespace std;
+
+// decimal -> binary, returned as a decimal-looking number (11 -> 1011)
+long long toBinary(int n) {
+    long long ans = 0, place = 1;
+    while (n > 0) {
+        ans += (n % 2) * place;  // the last bit
+        n /= 2;
+        place *= 10;
+    }
+    return ans;
+}
+
+// binary written in decimal digits -> decimal (1011 -> 11)
+int toDecimal(long long b) {
+    int ans = 0, pow2 = 1;
+    while (b > 0) {
+        ans += (b % 10) * pow2;
+        b /= 10;
+        pow2 *= 2;
+    }
+    return ans;
+}
+
+int main() {
+    cout << toBinary(11) << " " << toDecimal(1011) << endl;  // 1011 11
+    return 0;
+}
+```
+
+**Negative numbers** use two's complement: to get `-x`, flip every bit of `x` and add 1. The top
+bit then acts as the sign bit, which is why an `int` holds one more negative value than positive.
+
+## Bitwise operators
+
+| Operator | Meaning | `5 op 3` (`101`, `011`) |
+|---|---|---|
+| `&` | 1 where both bits are 1 | `001` = 1 |
+| `\|` | 1 where either bit is 1 | `111` = 7 |
+| `^` | 1 where the bits differ | `110` = 6 |
+| `~` | flip every bit | `~5` = -6 |
+| `<<` | shift left, multiplies by 2 per step | `5 << 1` = 10 |
+| `>>` | shift right, divides by 2 per step | `5 >> 1` = 2 |
+
+Common tricks built from these:
+
+```cpp
+#include <iostream>
+using namespace std;
+
+bool isOdd(int n)            { return n & 1; }               // last bit
+bool isPowerOfTwo(int n)     { return n > 0 && (n & (n - 1)) == 0; }
+int  getBit(int n, int i)    { return (n >> i) & 1; }
+int  setBit(int n, int i)    { return n | (1 << i); }
+int  clearBit(int n, int i)  { return n & ~(1 << i); }
+int  countSetBits(int n) {
+    int c = 0;
+    while (n) { n &= n - 1; c++; }  // n & (n-1) removes the lowest set bit
+    return c;
+}
+
+int main() {
+    cout << isOdd(7) << isPowerOfTwo(16) << getBit(5, 2) << endl;   // 111
+    cout << setBit(5, 1) << " " << clearBit(5, 0) << " " << countSetBits(255) << endl;  // 7 4 8
+    return 0;
+}
+```
+
+`n & (n - 1)` is worth remembering: subtracting 1 flips the lowest set bit and everything below
+it, so the AND wipes exactly that bit. A power of two has a single set bit, so the result is 0.
+
+## Practice
+
+1. Print whether a year is a leap year (divisible by 4, except centuries unless divisible by 400).
+2. Print the sum of the digits of a number.
+3. Print an inverted pyramid and a hollow square of stars.
+4. Write `fib(n)` iteratively and print the first 20 Fibonacci numbers.
+5. Swap two integers with XOR and no temporary variable.

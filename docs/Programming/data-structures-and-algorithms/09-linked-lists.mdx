@@ -1,0 +1,290 @@
+---
+title: "9. Linked Lists"
+sidebar_position: 9
+description: Singly, doubly and circular linked lists, insertion and deletion, reversal, the middle node, cycle detection, merging sorted lists, copying a list with random pointers, and reversal in groups of k.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Linked Lists
+
+<LecturePlayer from={57} to={67} />
+
+A linked list stores each element in its own **node**, together with a pointer to the next node.
+The nodes can live anywhere in memory; the pointers hold them together.
+
+| | Array / vector | Linked list |
+|---|---|---|
+| Read element `i` | O(1) | O(i): walk from the head |
+| Insert or delete at the front | O(n): shift everything | O(1) |
+| Insert or delete after a known node | O(n) | O(1) |
+| Memory | one block, cache friendly | a pointer per node, scattered |
+
+Every snippet on this page uses this node:
+
+```cpp
+#include <iostream>
+using namespace std;
+
+struct ListNode {
+    int val;
+    ListNode* next;
+    ListNode(int v) : val(v), next(nullptr) {}
+};
+
+void printList(ListNode* head) {
+    for (ListNode* cur = head; cur; cur = cur->next) cout << cur->val << " -> ";
+    cout << "null\n";
+}
+```
+
+## A list class
+
+Keeping both `head` and `tail` makes adding at either end O(1).
+
+```cpp
+class LinkedList {
+public:
+    ListNode* head = nullptr;
+    ListNode* tail = nullptr;
+
+    void pushFront(int v) {
+        ListNode* n = new ListNode(v);
+        n->next = head;
+        head = n;
+        if (!tail) tail = n;
+    }
+    void pushBack(int v) {
+        ListNode* n = new ListNode(v);
+        if (!head) { head = tail = n; return; }
+        tail->next = n;
+        tail = n;
+    }
+    void popFront() {
+        if (!head) return;
+        ListNode* old = head;
+        head = head->next;
+        if (!head) tail = nullptr;
+        delete old;                       // free the node
+    }
+    void insertAt(int pos, int v) {       // 0-based
+        if (pos == 0) { pushFront(v); return; }
+        ListNode* cur = head;
+        for (int i = 0; cur && i < pos - 1; i++) cur = cur->next;
+        if (!cur) return;                 // position past the end
+        ListNode* n = new ListNode(v);
+        n->next = cur->next;
+        cur->next = n;
+        if (cur == tail) tail = n;
+    }
+    int search(int key) {                 // index of key, or -1
+        int i = 0;
+        for (ListNode* cur = head; cur; cur = cur->next, i++)
+            if (cur->val == key) return i;
+        return -1;
+    }
+    ~LinkedList() { while (head) popFront(); }
+};
+```
+
+## Reverse a linked list
+
+Walk the list and turn each `next` pointer around. Keep three pointers: the previous node, the
+current one, and the next one (saved before you overwrite `cur->next`).
+
+```cpp
+ListNode* reverseList(ListNode* head) {
+    ListNode* prev = nullptr;
+    ListNode* cur = head;
+    while (cur) {
+        ListNode* next = cur->next;   // remember the rest
+        cur->next = prev;             // reverse this link
+        prev = cur;
+        cur = next;
+    }
+    return prev;                      // the old tail is the new head
+}
+```
+
+O(n) time, O(1) space.
+
+## Middle node (slow and fast pointers)
+
+Move `slow` one step and `fast` two steps. When `fast` reaches the end, `slow` is halfway.
+
+```cpp
+ListNode* middleNode(ListNode* head) {
+    ListNode* slow = head;
+    ListNode* fast = head;
+    while (fast && fast->next) {
+        slow = slow->next;
+        fast = fast->next->next;
+    }
+    return slow;   // for an even length, the second of the two middles
+}
+```
+
+## Detect and remove a cycle (Floyd)
+
+If the list loops back on itself, a fast pointer eventually laps the slow one inside the loop. If
+there is no loop, `fast` falls off the end.
+
+To find **where** the cycle starts: after they meet, move one pointer back to the head and step
+both one node at a time; they meet again at the start of the cycle. (If the head is `a` steps from
+the cycle start and they first met `b` steps into a cycle of length `c`, then `a` is a multiple
+of `c` minus `b`, which is exactly the walk left from the meeting point to the start.)
+
+```cpp
+ListNode* cycleStart(ListNode* head) {
+    ListNode* slow = head;
+    ListNode* fast = head;
+    while (fast && fast->next) {
+        slow = slow->next;
+        fast = fast->next->next;
+        if (slow == fast) {                 // a cycle exists
+            slow = head;
+            while (slow != fast) { slow = slow->next; fast = fast->next; }
+            return slow;
+        }
+    }
+    return nullptr;                         // no cycle
+}
+
+void removeCycle(ListNode* head) {
+    ListNode* start = cycleStart(head);
+    if (!start) return;
+    ListNode* last = start;
+    while (last->next != start) last = last->next;   // the node that loops back
+    last->next = nullptr;
+}
+```
+
+## Merge two sorted lists
+
+Use a dummy node to avoid special cases for the head, then repeatedly attach the smaller front
+node.
+
+```cpp
+ListNode* mergeLists(ListNode* a, ListNode* b) {
+    ListNode dummy(0);
+    ListNode* tail = &dummy;
+    while (a && b) {
+        if (a->val <= b->val) { tail->next = a; a = a->next; }
+        else { tail->next = b; b = b->next; }
+        tail = tail->next;
+    }
+    tail->next = a ? a : b;   // attach whatever is left
+    return dummy.next;
+}
+```
+
+Merge sort on a linked list uses this: split at the middle node, sort both halves, merge. It is
+O(n log n) and needs no extra array.
+
+## Remove the n-th node from the end
+
+Move a pointer `n` steps ahead, then move both until the lead pointer reaches the end. The trailing
+pointer is just before the node to remove.
+
+```cpp
+ListNode* removeNthFromEnd(ListNode* head, int n) {
+    ListNode dummy(0);
+    dummy.next = head;
+    ListNode* lead = &dummy;
+    ListNode* trail = &dummy;
+    for (int i = 0; i <= n; i++) lead = lead->next;
+    while (lead) { lead = lead->next; trail = trail->next; }
+    ListNode* gone = trail->next;
+    trail->next = gone->next;
+    delete gone;
+    return dummy.next;
+}
+```
+
+## Reverse in groups of k
+
+Reverse every block of `k` nodes; a last block shorter than `k` stays as it is. Check that `k`
+nodes remain, reverse them, and attach the result of the recursive call for the rest.
+
+```cpp
+ListNode* reverseKGroup(ListNode* head, int k) {
+    ListNode* check = head;
+    for (int i = 0; i < k; i++) {
+        if (!check) return head;            // fewer than k left: leave them
+        check = check->next;
+    }
+    ListNode* prev = reverseKGroup(check, k);   // the rest, already handled
+    ListNode* cur = head;
+    for (int i = 0; i < k; i++) {
+        ListNode* next = cur->next;
+        cur->next = prev;
+        prev = cur;
+        cur = next;
+    }
+    return prev;
+}
+// 1->2->3->4->5, k = 2 -> 2->1->4->3->5
+```
+
+## Copy a list with random pointers
+
+Each node also has a `random` pointer to any node (or null). Build the copies first with a map
+from old node to new node, then wire `next` and `random` through the map.
+
+```cpp
+#include <unordered_map>
+using namespace std;
+
+struct RNode {
+    int val;
+    RNode* next = nullptr;
+    RNode* random = nullptr;
+    RNode(int v) : val(v) {}
+};
+
+RNode* copyRandomList(RNode* head) {
+    unordered_map<RNode*, RNode*> copy;
+    for (RNode* cur = head; cur; cur = cur->next) copy[cur] = new RNode(cur->val);
+    for (RNode* cur = head; cur; cur = cur->next) {
+        copy[cur]->next = cur->next ? copy[cur->next] : nullptr;
+        copy[cur]->random = cur->random ? copy[cur->random] : nullptr;
+    }
+    return head ? copy[head] : nullptr;
+}
+```
+
+## Doubly and circular lists
+
+A **doubly** linked list gives each node a `prev` pointer too, so you can walk backwards and
+delete a node in O(1) when you hold a pointer to it. The STL `list` is a doubly linked list.
+
+```cpp
+struct DNode {
+    int val;
+    DNode* prev = nullptr;
+    DNode* next = nullptr;
+    DNode(int v) : val(v) {}
+};
+
+void unlink(DNode*& head, DNode* node) {   // O(1) delete given the node itself
+    if (node->prev) node->prev->next = node->next;
+    else head = node->next;
+    if (node->next) node->next->prev = node->prev;
+    delete node;
+}
+```
+
+In a **circular** list the tail points back to the head instead of null. It suits round-robin
+scheduling; loops must stop when they come back to the starting node rather than at null.
+
+**Flatten a multilevel doubly linked list**: some nodes also have a `child` list. Walk the list;
+when a node has a child, splice the child list in between the node and its `next`, then keep
+walking (which will flatten deeper children as it reaches them).
+
+## Practice
+
+1. Check whether a linked list is a palindrome in O(1) extra space (reverse the second half).
+2. Find the node where two lists intersect.
+3. Add two numbers stored as reversed digit lists.
+4. Rotate a list right by `k` places.
+5. Sort a linked list with merge sort.

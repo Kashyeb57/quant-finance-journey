@@ -1,0 +1,264 @@
+---
+title: "10. Stacks"
+sidebar_position: 10
+description: Stacks from arrays and linked lists, valid parentheses, the monotonic stack (stock span, next greater and smaller element), min stack, largest rectangle in a histogram, trapping rainwater and an LRU cache.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Stacks
+
+<LecturePlayer from={68} to={78} />
+
+A stack is last in, first out (LIFO), like a pile of plates: you add (`push`) and remove (`pop`)
+only at the top. Every operation is O(1). Function calls themselves run on a stack, which is why
+recursion and stacks are closely related.
+
+## Building a stack
+
+On top of a vector, the back of the vector is the top of the stack. On top of a linked list, the
+head is the top.
+
+```cpp
+#include <vector>
+#include <stdexcept>
+using namespace std;
+
+class Stack {
+    vector<int> v;
+public:
+    void push(int x) { v.push_back(x); }
+    void pop() { if (!v.empty()) v.pop_back(); }
+    int top() const {
+        if (v.empty()) throw runtime_error("empty stack");
+        return v.back();
+    }
+    bool empty() const { return v.empty(); }
+    int size() const { return v.size(); }
+};
+```
+
+In practice use `std::stack<int>`: `push`, `pop`, `top`, `empty`, `size`.
+
+## Valid parentheses
+
+Check that every bracket in `"({[]})"` closes in the right order. Push each opening bracket. A
+closing bracket must match the most recent unmatched opening bracket, which is exactly the top of
+the stack.
+
+```cpp
+#include <stack>
+#include <string>
+using namespace std;
+
+bool isValid(const string& s) {
+    stack<char> st;
+    for (char c : s) {
+        if (c == '(' || c == '{' || c == '[') { st.push(c); continue; }
+        if (st.empty()) return false;
+        char open = st.top();
+        if ((c == ')' && open != '(') || (c == '}' && open != '{') || (c == ']' && open != '[')) return false;
+        st.pop();
+    }
+    return st.empty();   // anything left open is unmatched
+}
+```
+
+## The monotonic stack
+
+Many problems ask, for every element, "what is the nearest element to my left (or right) that is
+bigger (or smaller)?" Checking every pair is O(n^2). A **monotonic stack** answers all of them in
+O(n): keep a stack whose values are always in decreasing (or increasing) order, and pop anything
+that can never be an answer again. Each element is pushed once and popped at most once.
+
+### Next greater element
+
+For each element, the first larger element to its right, or -1. Walk from the right. Pop every
+stack value that is not larger than the current element: the current element is closer and at
+least as big, so those can never be the answer for anything further left.
+
+```cpp
+#include <vector>
+#include <stack>
+using namespace std;
+
+vector<int> nextGreater(const vector<int>& a) {
+    int n = a.size();
+    vector<int> ans(n, -1);
+    stack<int> st;                                   // values, decreasing from bottom to top
+    for (int i = n - 1; i >= 0; i--) {
+        while (!st.empty() && st.top() <= a[i]) st.pop();
+        if (!st.empty()) ans[i] = st.top();
+        st.push(a[i]);
+    }
+    return ans;
+}
+// {6, 8, 0, 1, 3} -> {8, -1, 1, 3, -1}
+```
+
+**Previous smaller element** is the mirror image: walk from the left and pop while the top is
+greater than or equal to the current element.
+
+For a **circular** array, loop `i` from `2n - 1` down to 0 and use `a[i % n]`, so every element
+also sees the ones that wrap around.
+
+### Stock span
+
+The span of today's price is the number of consecutive days, ending today, with a price at most
+today's. That is the distance back to the previous **greater** price, so keep a stack of indices.
+
+```cpp
+#include <vector>
+#include <stack>
+using namespace std;
+
+vector<int> stockSpan(const vector<int>& price) {
+    int n = price.size();
+    vector<int> span(n);
+    stack<int> st;                                   // indices of a decreasing run of prices
+    for (int i = 0; i < n; i++) {
+        while (!st.empty() && price[st.top()] <= price[i]) st.pop();
+        span[i] = st.empty() ? i + 1 : i - st.top();
+        st.push(i);
+    }
+    return span;
+}
+// {100, 80, 60, 70, 60, 75, 85} -> {1, 1, 1, 2, 1, 4, 6}
+```
+
+## Min stack
+
+Support `push`, `pop`, `top` and `getMin`, all in O(1). Store with each value the minimum of the
+stack at the moment it was pushed. Popping then restores the previous minimum automatically.
+
+```cpp
+#include <stack>
+#include <utility>
+#include <algorithm>
+using namespace std;
+
+class MinStack {
+    stack<pair<int, int>> st;   // {value, min so far}
+public:
+    void push(int x) { st.push({x, st.empty() ? x : min(x, st.top().second)}); }
+    void pop() { st.pop(); }
+    int top() { return st.top().first; }
+    int getMin() { return st.top().second; }
+};
+```
+
+## Largest rectangle in a histogram
+
+Bars of width 1 and heights `h`. The largest rectangle that uses bar `i` as its shortest bar
+stretches left and right until it meets a shorter bar. So the answer for bar `i` is
+`h[i] * (nextSmaller[i] - prevSmaller[i] - 1)`, and both arrays come from monotonic stacks.
+
+```cpp
+#include <vector>
+#include <stack>
+#include <algorithm>
+using namespace std;
+
+int largestRectangle(const vector<int>& h) {
+    int n = h.size();
+    vector<int> left(n), right(n);
+    stack<int> st;
+    for (int i = 0; i < n; i++) {                    // previous smaller index, or -1
+        while (!st.empty() && h[st.top()] >= h[i]) st.pop();
+        left[i] = st.empty() ? -1 : st.top();
+        st.push(i);
+    }
+    while (!st.empty()) st.pop();
+    for (int i = n - 1; i >= 0; i--) {               // next smaller index, or n
+        while (!st.empty() && h[st.top()] >= h[i]) st.pop();
+        right[i] = st.empty() ? n : st.top();
+        st.push(i);
+    }
+    int best = 0;
+    for (int i = 0; i < n; i++) best = max(best, h[i] * (right[i] - left[i] - 1));
+    return best;
+}
+// {2, 1, 5, 6, 2, 3} -> 10
+```
+
+## Trapping rainwater
+
+Bars of heights `h`; how much water sits between them after rain? Water above bar `i` rises to
+the lower of the tallest bar on its left and the tallest on its right:
+`water[i] = min(maxLeft, maxRight) - h[i]`.
+
+Two pointers do it in O(1) space: whichever side has the lower maximum is the one that limits the
+water, so process that side and move inward.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int trap(const vector<int>& h) {
+    int l = 0, r = (int)h.size() - 1, maxL = 0, maxR = 0, water = 0;
+    while (l < r) {
+        if (h[l] < h[r]) {
+            maxL = max(maxL, h[l]);
+            water += maxL - h[l++];
+        } else {
+            maxR = max(maxR, h[r]);
+            water += maxR - h[r--];
+        }
+    }
+    return water;
+}
+// {0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1} -> 6
+```
+
+## LRU cache
+
+A cache of fixed capacity that evicts the **least recently used** key when full; `get` and `put`
+must be O(1). Combine two structures: a doubly linked list ordered by recency (most recent at the
+front), and a hash map from key to the key's node in the list. On every access, move the node to
+the front. When full, drop the node at the back.
+
+```cpp
+#include <list>
+#include <unordered_map>
+#include <utility>
+using namespace std;
+
+class LRUCache {
+    int cap;
+    list<pair<int, int>> order;                                   // {key, value}, most recent first
+    unordered_map<int, list<pair<int, int>>::iterator> where;     // key -> its node
+public:
+    LRUCache(int capacity) : cap(capacity) {}
+
+    int get(int key) {
+        auto it = where.find(key);
+        if (it == where.end()) return -1;
+        order.splice(order.begin(), order, it->second);           // move to front, O(1)
+        return it->second->second;
+    }
+
+    void put(int key, int value) {
+        auto it = where.find(key);
+        if (it != where.end()) {
+            it->second->second = value;
+            order.splice(order.begin(), order, it->second);
+            return;
+        }
+        if ((int)order.size() == cap) {                           // evict least recent
+            where.erase(order.back().first);
+            order.pop_back();
+        }
+        order.push_front({key, value});
+        where[key] = order.begin();
+    }
+};
+```
+
+## Practice
+
+1. Evaluate a postfix expression such as `"2 3 1 * + 9 -"`.
+2. Remove adjacent duplicate characters repeatedly (`"abbaca"` becomes `"ca"`).
+3. Daily temperatures: days until a warmer day, for each day.
+4. Implement a stack using two queues.
+5. Celebrity problem: find the person everyone knows who knows nobody.

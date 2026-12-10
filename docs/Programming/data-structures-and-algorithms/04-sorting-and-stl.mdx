@@ -1,0 +1,228 @@
+---
+title: "4. Sorting and the STL"
+sidebar_position: 4
+description: Bubble, selection and insertion sort, the Dutch national flag problem, next permutation, merging sorted arrays, and the C++ Standard Template Library.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Sorting and the STL
+
+<LecturePlayer from={24} to={27} />
+
+Sorting puts elements in order. Many problems get easy once the data is sorted: duplicates sit
+next to each other, binary search works, and two pointers can sweep from both ends. This chapter
+covers the three simple O(n^2) sorts, a few classic in-place problems, and the STL tools you will
+use for the rest of the course. Merge sort and quick sort come in the recursion chapter.
+
+## Bubble sort
+
+Sweep the array and swap any neighbours that are out of order. After the first sweep the largest
+element has "bubbled" to the end, so each sweep can stop one position earlier. If a sweep makes no
+swaps, the array is already sorted.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void bubbleSort(vector<int>& a) {
+    int n = a.size();
+    for (int i = 0; i < n - 1; i++) {
+        bool swapped = false;
+        for (int j = 0; j < n - 1 - i; j++) {
+            if (a[j] > a[j + 1]) { swap(a[j], a[j + 1]); swapped = true; }
+        }
+        if (!swapped) break;   // already sorted
+    }
+}
+```
+
+## Selection sort
+
+For each position `i`, find the smallest element in the unsorted part and swap it into place.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void selectionSort(vector<int>& a) {
+    int n = a.size();
+    for (int i = 0; i < n - 1; i++) {
+        int smallest = i;
+        for (int j = i + 1; j < n; j++)
+            if (a[j] < a[smallest]) smallest = j;
+        swap(a[i], a[smallest]);
+    }
+}
+```
+
+## Insertion sort
+
+Grow a sorted prefix one element at a time: take the next element and shift larger elements right
+until its slot opens up. This is how most people sort a hand of cards.
+
+```cpp
+#include <vector>
+using namespace std;
+
+void insertionSort(vector<int>& a) {
+    for (int i = 1; i < (int)a.size(); i++) {
+        int cur = a[i], j = i - 1;
+        while (j >= 0 && a[j] > cur) { a[j + 1] = a[j]; j--; }
+        a[j + 1] = cur;
+    }
+}
+```
+
+| Sort | Best | Worst | Stable | Notes |
+|---|---|---|---|---|
+| Bubble | O(n) with the early exit | O(n^2) | yes | mostly for teaching |
+| Selection | O(n^2) | O(n^2) | no | at most n - 1 swaps |
+| Insertion | O(n) | O(n^2) | yes | fast on nearly sorted or small arrays |
+
+A sort is **stable** if equal elements keep their original order. That matters when you sort
+records by one field after sorting them by another.
+
+## Sort 0s, 1s and 2s (Dutch national flag)
+
+Sort an array holding only 0, 1 and 2 in one pass. Keep three regions: `[0, low)` is all 0s,
+`[low, mid)` is all 1s, `(high, end]` is all 2s, and `[mid, high]` is still unknown. Look at
+`a[mid]` and grow the right region.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void sortColors(vector<int>& a) {
+    int low = 0, mid = 0, high = (int)a.size() - 1;
+    while (mid <= high) {
+        if (a[mid] == 0) swap(a[low++], a[mid++]);
+        else if (a[mid] == 1) mid++;
+        else swap(a[mid], a[high--]);   // do not advance mid: the swapped-in value is unchecked
+    }
+}
+```
+
+Time O(n), space O(1), one pass.
+
+## Next permutation
+
+Rearrange the numbers into the next larger ordering, or the smallest one if this is the largest.
+For `{1, 2, 3}` the next is `{1, 3, 2}`.
+
+1. From the right, find the first `i` with `a[i] < a[i + 1]` (the pivot). Everything to its
+   right is in decreasing order, which is already the largest arrangement of that suffix.
+2. If there is no pivot, reverse the whole array and stop.
+3. Otherwise, from the right, find the first element larger than `a[i]` and swap them.
+4. Reverse the suffix after `i`, so it becomes its smallest arrangement.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void nextPermutation(vector<int>& a) {
+    int n = a.size(), i = n - 2;
+    while (i >= 0 && a[i] >= a[i + 1]) i--;
+    if (i >= 0) {
+        int j = n - 1;
+        while (a[j] <= a[i]) j--;
+        swap(a[i], a[j]);
+    }
+    reverse(a.begin() + i + 1, a.end());
+}
+```
+
+The STL does this too: `next_permutation(a.begin(), a.end())`.
+
+## Merge two sorted arrays in place
+
+`a` has `m` real values followed by `n` empty slots; `b` has `n` values. Merge `b` into `a`.
+Filling from the front would overwrite values of `a` before you read them, so fill from the back,
+where the slots are free.
+
+```cpp
+#include <vector>
+using namespace std;
+
+void mergeSorted(vector<int>& a, int m, const vector<int>& b, int n) {
+    int i = m - 1, j = n - 1, k = m + n - 1;
+    while (j >= 0) {
+        if (i >= 0 && a[i] > b[j]) a[k--] = a[i--];
+        else a[k--] = b[j--];
+    }
+}
+```
+
+## The Standard Template Library
+
+The STL gives you tested containers and algorithms. Know what each container is good at:
+
+| Container | What it is | Key operations and cost |
+|---|---|---|
+| `vector` | dynamic array | index O(1), `push_back` amortized O(1) |
+| `deque` | double-ended array | push or pop at either end O(1) |
+| `list` | doubly linked list | insert or erase at an iterator O(1), no indexing |
+| `stack`, `queue` | adapters over `deque` | push, pop, top or front O(1) |
+| `priority_queue` | binary heap, largest on top | push, pop O(log n), top O(1) |
+| `set`, `map` | balanced search tree, kept sorted | insert, find, erase O(log n) |
+| `unordered_set`, `unordered_map` | hash table | insert, find O(1) on average |
+| `pair` | two values | `.first`, `.second` |
+
+```cpp
+#include <iostream>
+#include <vector>
+#include <map>
+#include <unordered_map>
+#include <set>
+#include <queue>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    vector<int> v = {5, 2, 9, 1};
+    sort(v.begin(), v.end());                       // 1 2 5 9
+    sort(v.begin(), v.end(), greater<int>());       // 9 5 2 1
+
+    vector<pair<int, int>> pts = {{3, 1}, {1, 2}, {1, 1}};
+    sort(pts.begin(), pts.end());                   // by first, then second
+    sort(pts.begin(), pts.end(), [](const pair<int, int>& x, const pair<int, int>& y) {
+        return x.second < y.second;                 // custom comparator
+    });
+
+    map<string, int> age;                           // sorted by key
+    age["bob"] = 30;
+    age["amy"] = 25;
+    for (auto& [name, a] : age) cout << name << " " << a << "\n";   // amy first
+
+    unordered_map<int, int> freq;                   // counting
+    for (int x : {1, 2, 2, 3, 3, 3}) freq[x]++;
+    if (freq.count(3)) cout << freq[3] << "\n";     // 3
+
+    set<int> s = {4, 1, 4, 2};                      // {1, 2, 4}: no duplicates
+
+    priority_queue<int> maxHeap;                                    // largest on top
+    priority_queue<int, vector<int>, greater<int>> minHeap;         // smallest on top
+    for (int x : {5, 1, 8}) { maxHeap.push(x); minHeap.push(x); }
+    cout << maxHeap.top() << " " << minHeap.top() << "\n";          // 8 1
+
+    cout << *max_element(v.begin(), v.end()) << "\n";
+    reverse(v.begin(), v.end());                    // 1 2 5 9
+    cout << binary_search(v.begin(), v.end(), 5) << "\n";   // 1: needs a sorted range
+    return 0;
+}
+```
+
+`sort` is O(n log n). Use `map` and `set` when you need the keys in order, and the unordered
+versions when you only need fast lookups.
+
+## Practice
+
+1. Sort an array of strings by length, breaking ties alphabetically.
+2. Find the k-th largest element with a min-heap of size k.
+3. Merge overlapping intervals (sort by start, then sweep).
+4. Count the pairs `(i, j)` with `a[i] + a[j] <= x` (sort first, then two pointers).
+5. Implement counting sort for values in `0..1000`.

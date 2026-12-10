@@ -1,0 +1,425 @@
+---
+title: "7. Recursion and Backtracking"
+sidebar_position: 7
+description: How recursion works, its time and space cost, subsets, permutations, combination sum, N-Queens, Sudoku, rat in a maze, merge sort, quick sort and counting inversions.
+---
+
+import LecturePlayer from '@site/src/components/LecturePlayer';
+
+# Recursion and Backtracking
+
+<LecturePlayer from={42} to={55} />
+
+A recursive function solves a problem by calling itself on a smaller version of it. Every
+recursive function needs two parts:
+
+1. A **base case** small enough to answer directly. Without one the calls never stop and the
+   program crashes with a stack overflow.
+2. A **recursive step** that makes the problem smaller and trusts the call to solve the smaller
+   piece.
+
+## How the calls run
+
+```cpp
+#include <iostream>
+using namespace std;
+
+int factorial(int n) {
+    if (n <= 1) return 1;            // base case
+    return n * factorial(n - 1);     // smaller problem
+}
+
+void printDown(int n) {
+    if (n == 0) return;
+    cout << n << " ";                // runs on the way down: 3 2 1
+    printDown(n - 1);
+}
+
+void printUp(int n) {
+    if (n == 0) return;
+    printUp(n - 1);
+    cout << n << " ";                // runs on the way back up: 1 2 3
+}
+
+int main() {
+    cout << factorial(5) << endl;    // 120
+    printDown(3); cout << endl;
+    printUp(3);   cout << endl;
+    return 0;
+}
+```
+
+Each call gets its own stack frame. `factorial(5)` pushes frames for 5, 4, 3, 2, 1, the base case
+returns, and the frames pop off one by one, multiplying as they go. Drawing this as a **recursion
+tree** (each call a node, its calls as children) is the most useful habit in this chapter.
+
+**Cost of a recursive function:** time is (number of calls) x (work per call), and space is the
+maximum depth of the tree.
+
+| Function | Calls | Depth | Time | Space |
+|---|---|---|---|---|
+| factorial | n | n | O(n) | O(n) |
+| naive Fibonacci, `fib(n-1) + fib(n-2)` | about 2^n | n | O(2^n) | O(n) |
+| binary search | log n | log n | O(log n) | O(log n) |
+| merge sort | 2n | log n | O(n log n) | O(n) |
+
+Naive Fibonacci is exponential because it recomputes the same values over and over. The dynamic
+programming chapter fixes that.
+
+## Recursion on arrays
+
+```cpp
+#include <vector>
+using namespace std;
+
+bool isSorted(const vector<int>& a, int i = 0) {
+    if (i + 1 >= (int)a.size()) return true;
+    return a[i] <= a[i + 1] && isSorted(a, i + 1);
+}
+
+int fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }   // exponential, see above
+```
+
+## Backtracking
+
+Backtracking builds a solution one choice at a time. At each step it tries every option: make the
+choice, recurse, then **undo the choice** before trying the next one. Undoing is what makes it
+backtracking; it lets one shared array or string hold the partial answer instead of copying it
+at every level.
+
+### All subsets
+
+For each element there are two choices, include it or not, so there are `2^n` subsets.
+
+```cpp
+#include <vector>
+using namespace std;
+
+void subsetsHelper(const vector<int>& a, int i, vector<int>& cur, vector<vector<int>>& out) {
+    if (i == (int)a.size()) { out.push_back(cur); return; }
+    cur.push_back(a[i]);                    // include a[i]
+    subsetsHelper(a, i + 1, cur, out);
+    cur.pop_back();                         // undo
+    subsetsHelper(a, i + 1, cur, out);      // exclude a[i]
+}
+
+vector<vector<int>> subsets(const vector<int>& a) {
+    vector<vector<int>> out;
+    vector<int> cur;
+    subsetsHelper(a, 0, cur, out);
+    return out;
+}
+```
+
+O(n 2^n) time: `2^n` subsets, each copied in O(n).
+
+**With duplicates** (`{1, 2, 2}`): sort first. When you choose to exclude a value, also skip
+every copy of it, otherwise the same subset is produced twice.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void subsetsDupHelper(const vector<int>& a, int i, vector<int>& cur, vector<vector<int>>& out) {
+    if (i == (int)a.size()) { out.push_back(cur); return; }
+    cur.push_back(a[i]);
+    subsetsDupHelper(a, i + 1, cur, out);
+    cur.pop_back();
+    int j = i + 1;
+    while (j < (int)a.size() && a[j] == a[i]) j++;   // exclude a[i] and all its copies
+    subsetsDupHelper(a, j, cur, out);
+}
+
+vector<vector<int>> subsetsWithDup(vector<int> a) {
+    sort(a.begin(), a.end());
+    vector<vector<int>> out;
+    vector<int> cur;
+    subsetsDupHelper(a, 0, cur, out);
+    return out;
+}
+```
+
+### All permutations
+
+Fix one position at a time: swap each remaining element into position `i`, recurse on `i + 1`,
+then swap back.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+void permuteHelper(vector<int>& a, int i, vector<vector<int>>& out) {
+    if (i == (int)a.size()) { out.push_back(a); return; }
+    for (int j = i; j < (int)a.size(); j++) {
+        swap(a[i], a[j]);
+        permuteHelper(a, i + 1, out);
+        swap(a[i], a[j]);                   // undo
+    }
+}
+
+vector<vector<int>> permute(vector<int> a) {
+    vector<vector<int>> out;
+    permuteHelper(a, 0, out);
+    return out;
+}
+```
+
+O(n * n!) time.
+
+### Combination sum
+
+Find every combination of candidates that adds to `target`, where each candidate may be reused.
+At each step either take `a[i]` again (stay at `i`) or move past it.
+
+```cpp
+#include <vector>
+using namespace std;
+
+void combHelper(const vector<int>& a, int i, int remain, vector<int>& cur, vector<vector<int>>& out) {
+    if (remain == 0) { out.push_back(cur); return; }
+    if (i == (int)a.size() || remain < 0) return;
+    cur.push_back(a[i]);
+    combHelper(a, i, remain - a[i], cur, out);     // take a[i], may take it again
+    cur.pop_back();
+    combHelper(a, i + 1, remain, cur, out);        // move on
+}
+
+vector<vector<int>> combinationSum(const vector<int>& a, int target) {
+    vector<vector<int>> out;
+    vector<int> cur;
+    combHelper(a, 0, target, cur, out);
+    return out;
+}
+// {2, 3, 6, 7}, target 7 -> {2, 2, 3} and {7}
+```
+
+### Palindrome partitioning
+
+Split a string into pieces that are all palindromes, in every possible way. Try every prefix; if
+it is a palindrome, keep it and partition the rest.
+
+```cpp
+#include <vector>
+#include <string>
+using namespace std;
+
+bool isPal(const string& s, int l, int r) {
+    while (l < r) if (s[l++] != s[r--]) return false;
+    return true;
+}
+
+void partHelper(const string& s, int start, vector<string>& cur, vector<vector<string>>& out) {
+    if (start == (int)s.size()) { out.push_back(cur); return; }
+    for (int end = start; end < (int)s.size(); end++) {
+        if (!isPal(s, start, end)) continue;
+        cur.push_back(s.substr(start, end - start + 1));
+        partHelper(s, end + 1, cur, out);
+        cur.pop_back();
+    }
+}
+// "aab" -> {"a", "a", "b"} and {"aa", "b"}
+```
+
+### N-Queens
+
+Place `n` queens on an `n x n` board so no two attack each other. Place one queen per row. For
+each column in the current row, place a queen only if no earlier queen shares its column or
+either diagonal, recurse to the next row, then remove the queen.
+
+Cells on the same `\` diagonal share `row - col`; cells on the same `/` diagonal share
+`row + col`. Three boolean arrays make every safety check O(1).
+
+```cpp
+#include <vector>
+#include <string>
+using namespace std;
+
+void queensHelper(int row, int n, vector<string>& board, vector<bool>& col,
+                  vector<bool>& diag, vector<bool>& anti, vector<vector<string>>& out) {
+    if (row == n) { out.push_back(board); return; }
+    for (int c = 0; c < n; c++) {
+        if (col[c] || diag[row - c + n - 1] || anti[row + c]) continue;
+        board[row][c] = 'Q';
+        col[c] = diag[row - c + n - 1] = anti[row + c] = true;
+        queensHelper(row + 1, n, board, col, diag, anti, out);
+        board[row][c] = '.';
+        col[c] = diag[row - c + n - 1] = anti[row + c] = false;   // undo
+    }
+}
+
+vector<vector<string>> solveNQueens(int n) {
+    vector<vector<string>> out;
+    vector<string> board(n, string(n, '.'));
+    vector<bool> col(n), diag(2 * n - 1), anti(2 * n - 1);
+    queensHelper(0, n, board, col, diag, anti, out);
+    return out;
+}
+// n = 4 -> 2 solutions, n = 8 -> 92
+```
+
+### Sudoku solver
+
+Find the next empty cell, try the digits 1 to 9 that do not clash with its row, column or 3x3
+box, recurse, and clear the cell if nothing below works.
+
+```cpp
+#include <vector>
+using namespace std;
+
+bool canPut(const vector<vector<char>>& b, int r, int c, char d) {
+    for (int k = 0; k < 9; k++) {
+        if (b[r][k] == d || b[k][c] == d) return false;
+        if (b[3 * (r / 3) + k / 3][3 * (c / 3) + k % 3] == d) return false;   // the 3x3 box
+    }
+    return true;
+}
+
+bool solveSudoku(vector<vector<char>>& b) {
+    for (int r = 0; r < 9; r++)
+        for (int c = 0; c < 9; c++) {
+            if (b[r][c] != '.') continue;
+            for (char d = '1'; d <= '9'; d++) {
+                if (!canPut(b, r, c, d)) continue;
+                b[r][c] = d;
+                if (solveSudoku(b)) return true;
+                b[r][c] = '.';                   // undo and try the next digit
+            }
+            return false;                        // no digit fits here: backtrack
+        }
+    return true;                                 // no empty cell left
+}
+```
+
+### Rat in a maze
+
+Find every path from the top-left to the bottom-right cell of a grid, moving up, down, left or
+right through open cells (1s), without revisiting a cell. Mark the cell visited on the way in and
+unmark it on the way out.
+
+```cpp
+#include <vector>
+#include <string>
+using namespace std;
+
+void mazeHelper(vector<vector<int>>& g, int r, int c, string& path, vector<string>& out) {
+    int n = g.size();
+    if (r < 0 || c < 0 || r >= n || c >= n || g[r][c] != 1) return;
+    if (r == n - 1 && c == n - 1) { out.push_back(path); return; }
+    g[r][c] = -1;                                         // visited
+    const int dr[] = {1, 0, 0, -1}, dc[] = {0, -1, 1, 0};
+    const char dir[] = {'D', 'L', 'R', 'U'};
+    for (int k = 0; k < 4; k++) {
+        path.push_back(dir[k]);
+        mazeHelper(g, r + dr[k], c + dc[k], path, out);
+        path.pop_back();
+    }
+    g[r][c] = 1;                                          // unmark
+}
+```
+
+**Knight's tour validation** uses the same grid thinking: given a board where cell value `k`
+means the knight's `k`-th move, check that each step from `k` to `k + 1` is a legal knight move
+(row and column differ by 1 and 2 in some order).
+
+## Divide and conquer: merge sort
+
+Split the array in half, sort each half recursively, then merge the two sorted halves with two
+pointers. The recursion tree has `log n` levels and each level does O(n) merging work, so the
+total is O(n log n) in every case. Merging needs a temporary array, so the extra space is O(n).
+
+```cpp
+#include <vector>
+using namespace std;
+
+void mergeHalves(vector<int>& a, int lo, int mid, int hi) {
+    vector<int> tmp;
+    tmp.reserve(hi - lo + 1);
+    int i = lo, j = mid + 1;
+    while (i <= mid && j <= hi) tmp.push_back(a[i] <= a[j] ? a[i++] : a[j++]);  // <= keeps it stable
+    while (i <= mid) tmp.push_back(a[i++]);
+    while (j <= hi) tmp.push_back(a[j++]);
+    for (int k = 0; k < (int)tmp.size(); k++) a[lo + k] = tmp[k];
+}
+
+void mergeSort(vector<int>& a, int lo, int hi) {
+    if (lo >= hi) return;
+    int mid = lo + (hi - lo) / 2;
+    mergeSort(a, lo, mid);
+    mergeSort(a, mid + 1, hi);
+    mergeHalves(a, lo, mid, hi);
+}
+```
+
+## Quick sort
+
+Pick a pivot, move everything smaller to its left and everything larger to its right
+(partitioning), then sort the two sides recursively. No merge step is needed and it sorts in
+place.
+
+```cpp
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int partitionAt(vector<int>& a, int lo, int hi) {
+    int pivot = a[hi], i = lo;                 // last element as pivot
+    for (int j = lo; j < hi; j++)
+        if (a[j] < pivot) swap(a[i++], a[j]);
+    swap(a[i], a[hi]);                         // pivot into its final place
+    return i;
+}
+
+void quickSort(vector<int>& a, int lo, int hi) {
+    if (lo >= hi) return;
+    int p = partitionAt(a, lo, hi);
+    quickSort(a, lo, p - 1);
+    quickSort(a, p + 1, hi);
+}
+```
+
+Average O(n log n). Worst case O(n^2), when the pivot is always the smallest or largest element
+(for example an already sorted array with the last element as pivot). Choosing a random pivot
+makes that very unlikely.
+
+## Count inversions
+
+An inversion is a pair `i < j` with `a[i] > a[j]`; it measures how far an array is from sorted.
+Merge sort counts them for free: while merging, whenever an element from the right half is placed
+before the remaining elements of the left half, it forms an inversion with each of them.
+
+```cpp
+#include <vector>
+using namespace std;
+
+long long mergeCount(vector<int>& a, int lo, int hi) {
+    if (lo >= hi) return 0;
+    int mid = lo + (hi - lo) / 2;
+    long long count = mergeCount(a, lo, mid) + mergeCount(a, mid + 1, hi);
+    vector<int> tmp;
+    int i = lo, j = mid + 1;
+    while (i <= mid && j <= hi) {
+        if (a[i] <= a[j]) tmp.push_back(a[i++]);
+        else {
+            count += mid - i + 1;              // a[j] is smaller than every a[i..mid]
+            tmp.push_back(a[j++]);
+        }
+    }
+    while (i <= mid) tmp.push_back(a[i++]);
+    while (j <= hi) tmp.push_back(a[j++]);
+    for (int k = 0; k < (int)tmp.size(); k++) a[lo + k] = tmp[k];
+    return count;
+}
+// {6, 3, 5, 2, 7} -> 5
+```
+
+O(n log n) instead of O(n^2) for checking every pair.
+
+## Practice
+
+1. Print all binary strings of length `n` with no two consecutive 1s.
+2. Generate all valid combinations of `n` pairs of parentheses.
+3. Letter combinations of a phone number.
+4. Word search: does a word exist in a grid of letters, moving between neighbours?
+5. Tower of Hanoi: print the moves for `n` disks and show it takes `2^n - 1` moves.
