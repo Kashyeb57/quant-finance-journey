@@ -99,7 +99,7 @@ const PROJECTS = [
       },
     ],
     tags: ['Python', 'pandas', 'scikit-learn', 'FastAPI', 'Pine Script', 'Signal processing', 'Walk-forward testing', 'Options costs'],
-    links: [],
+    links: [{ label: 'Source on GitHub', url: 'https://github.com/Kashyeb57/indicator-lab' }],
   },
   {
     id: 'brain',

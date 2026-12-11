@@ -38,7 +38,7 @@ const WORK = [
     what: 'Do the 3-minute chart signals I was watching survive honest testing? 134,381 signals on SPY, QQQ, IWM, MU and AMD, 2019 to 2026.',
     proof: 'Signals hit 33 to 36% vs a 40% break-even; random hits 34%. Holdouts pre-registered and run once.',
     stack: 'Python · scikit-learn · FastAPI · Pine Script',
-    links: [],
+    links: [['Code', 'https://github.com/Kashyeb57/indicator-lab']],
   },
   {
     id: 'brain', name: 'Brain', when: 'Sep to Oct 2026',
