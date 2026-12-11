@@ -6,11 +6,11 @@ import Projects from '@site/src/components/Projects';
 
 export default function ProjectsPage() {
   return (
-    <Layout title="Projects" description="My quantitative finance projects — models, backtests, tools, and experiments.">
+    <Layout title="Projects" description="Joyeb Kashyeb's projects, ranked: QuantProof (structured-note pricing from SEC filings), Brain (a pre-registered market test), a MySQL business-rules database, a Java team project and this site.">
       <PageHeader
-        eyebrow="Build log"
+        eyebrow="Selected work"
         title="Projects"
-        subtitle="What I’ve built on the quant journey."
+        subtitle="What I’ve built, and how I checked it."
       />
       <main>
         <Projects />

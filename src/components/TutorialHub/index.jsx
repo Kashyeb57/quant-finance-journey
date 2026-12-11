@@ -5,7 +5,7 @@ import styles from './styles.module.css';
 
 // Readiness from plugins/content-stats.js: which docs are still placeholders,
 // and how many notes each section holds. Absent (e.g. an old build) -> no chips.
-function useReadiness() {
+export function useReadiness() {
   const data = useGlobalData()['content-stats'];
   const d = data && data.default;
   return {
@@ -35,7 +35,7 @@ function TopicStatus({ to, drafts, sections }) {
  * Each topic links to its own deep-dive page.
  */
 
-const FIELDS = [
+export const FIELDS = [
   {
     name: 'Finance',
     blurb: 'Markets, instruments & risk — from derivatives to valuation.',

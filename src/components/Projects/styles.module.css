@@ -1,4 +1,4 @@
-/* Projects — detailed project cards */
+/* Projects: ranked project write-ups, result first */
 
 .wrap {
   max-width: 1000px;
@@ -30,6 +30,21 @@
   border-color: var(--line-strong);
   border-left-color: var(--g-500);
   box-shadow: var(--e2);
+}
+.card { scroll-margin-top: 5.5rem; }
+.when {
+  margin: 0.25rem 0 0;
+  font-family: var(--ff-mono);
+  font-size: 0.78rem;
+  color: var(--tx-muted);
+}
+.result {
+  margin: 0.75rem 0 0;
+  padding-left: 0.8rem;
+  border-left: 2px solid var(--g-500);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--g-300);
 }
 .head {
   display: flex;
