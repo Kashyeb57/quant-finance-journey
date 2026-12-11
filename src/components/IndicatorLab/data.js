@@ -112,10 +112,13 @@ export const PAIRS = [
 
 // research/yearly_summary.csv (rounded). exp R and win% per year; opt = modelled options $ per trade.
 export const YEARLY = [
+  {key: 'chart', top: 0.333, title: 'The chart rule: SuperSmoother, same bar or 1 before', note: 'Same scale as the day-start panel. About 6,000 trades a year: a tiny price edge every year, never enough for options. 2026 options are worse mostly because MU traded near $730 (vs $105 to $140 before), so each contract lost more.', rows: [
+    [2019, 6346, 0.004, 36.6, -5.25], [2020, 6620, 0.065, 37.8, -4.70], [2021, 6425, 0.028, 37.5, -5.76], [2022, 6243, 0.057, 37.2, -5.55],
+    [2023, 6319, 0.021, 36.8, -5.68], [2024, 6125, 0.006, 36.3, -7.08], [2025, 6298, 0.036, 37.6, -5.70], [2026, 5264, 0.009, 36.9, -23.01]]},
   {key: 'opening', title: 'Opening continuation', note: 'Few trades per year (12 to 50), so single years swing.', rows: [
     [2019, 19, 1.085, 47.4, 7.2], [2020, 40, 0.347, 37.5, -2.48], [2021, 12, -0.863, 41.7, -43.98], [2022, 28, 0.370, 39.3, 22.0],
     [2023, 14, 1.578, 50.0, 15.93], [2024, 20, 0.299, 35.0, -9.1], [2025, 50, 0.391, 38.0, 12.87], [2026, 49, 0.165, 44.9, -105.5]]},
-  {key: 'daystart', title: 'Day start (chart rule)', note: 'Price edge in most years; 2024 slightly negative.', rows: [
+  {key: 'daystart', title: 'Day start (BUY day / SELL day)', note: 'Price edge in most years; 2024 slightly negative.', rows: [
     [2019, 604, 0.259, 41.2, -1.35], [2020, 549, 0.073, 38.6, -4.66], [2021, 554, 0.081, 39.0, 0.72], [2022, 538, 0.040, 40.1, -2.0],
     [2023, 569, 0.333, 40.9, 3.18], [2024, 588, -0.034, 35.0, -2.18], [2025, 566, 0.301, 44.7, 4.05], [2026, 468, 0.059, 40.4, -23.47]]},
   {key: 'qv', title: 'Quant Velocity alone', note: 'Uses its own exit rule, so its R is not comparable with the other panels.', rows: [

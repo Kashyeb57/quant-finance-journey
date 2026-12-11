@@ -94,7 +94,7 @@ function YearPanel({panel}) {
   const [bind, tip] = useTip();
   const W = 340, H = 170, base = 20, bottom = 140, bw = 26;
   const vals = panel.rows.map(r => r[2]);
-  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const lo = Math.min(0, ...vals), hi = Math.max(0, panel.top || 0, ...vals);
   const sy = v => bottom - (v - lo) / (hi - lo) * (bottom - base);
   return <figure className={styles.panel}>
     <figcaption>{panel.title}</figcaption>
