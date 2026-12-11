@@ -49,7 +49,7 @@ const InstagramIcon = () => (
 );
 
 const LINKS = [
-  { label: 'LinkedIn',  brand: 'linkedin',  href: 'https://www.linkedin.com/in/joyeb-kashyeb-b46468361', Icon: LinkedInIcon },
+  { label: 'LinkedIn',  brand: 'linkedin',  href: 'https://www.linkedin.com/in/joyeb-kashyeb',          Icon: LinkedInIcon },
   { label: 'GitHub',    brand: 'github',    href: 'https://github.com/Kashyeb57',                          Icon: GitHubIcon   },
   { label: 'Email',     brand: 'email',     href: 'mailto:kashyeb005@gmail.com',                           Icon: MailIcon     },
   { label: 'Instagram', brand: 'instagram', href: 'https://www.instagram.com/kashyeb57/',                  Icon: InstagramIcon},

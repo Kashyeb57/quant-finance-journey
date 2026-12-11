@@ -9,14 +9,17 @@ import styles from './index.module.css';
 
 // ── QuantProof on the monitor: real figures from the project write-up ──
 // (src/components/Projects/index.jsx). JPM 38582, worst-of autocallable.
-// TODO(Joyeb): set RESUME_URL to the PDF (e.g. '/resume.pdf' in static/) once it exists.
+// TODO(Joyeb): set RESUME_URL to the PDF (e.g. '/resume.pdf' in static/) once it exists;
+// until then the hero shows GitHub and LinkedIn instead of a Resume button.
 const RESUME_URL = null;
+const GITHUB_URL = 'https://github.com/Kashyeb57';
+const LINKEDIN_URL = 'https://www.linkedin.com/in/joyeb-kashyeb';
 const QP = {lo: 774.88, hi: 974.06, bank: 954, issue: 1000, min: 740, max: 1030};
 const qx = (v) => 20 + ((v - QP.min) / (QP.max - QP.min)) * 400;
 const QP_METRICS = [
   {k: '1,668', v: 'automated tests passing in CI (Python 3.11, 3.13)'},
-  {k: '11 / 11', v: 'template-priced notes with the bank estimate inside my range'},
-  {k: '95.2%', v: 'filing-quote verification across 44 notes, 11 issuers'},
+  {k: '11 / 11', v: 'template-priced notes with the bank estimate inside my range; 2 more held by the plausibility gate'},
+  {k: '95.2%', v: 'filing-quote verification: 44 notes read, 42 extracted, 11 issuers'},
   {k: '24 / 31', v: 'AI-written payoffs that passed the proof battery'},
 ];
 
@@ -26,7 +29,7 @@ const WORK = [
   {
     id: 'quantproof', name: 'QuantProof', when: 'Nov 2026',
     what: "Reads a bank's SEC filing for a structured note and prices it with my own Monte Carlo engine, next to the bank's estimate.",
-    proof: 'Bank estimate inside my range on 11 of 11 template-priced notes',
+    proof: 'Bank estimate inside my range on 11 of 11 template-priced notes; 2 more held by the plausibility gate',
     stack: 'Python · NumPy · pytest · Streamlit',
     links: [['Code', 'https://github.com/Kashyeb57/quantproof'], ['Demo 2:41', 'https://youtu.be/2x6z8SFrNXs']],
   },
@@ -54,7 +57,7 @@ const WORK = [
   {
     id: 'quant-finance-journey', name: 'Quant Finance Journey (this site)', when: 'Since Feb 2026',
     what: 'Python runs in the page. Two Cloudflare Workers serve live market data and private analytics so no API key reaches the browser.',
-    proof: 'Live since Feb 2026, 400 commits',
+    proof: 'Live since Feb 2026, 400+ commits',
     stack: 'React · Pyodide · Cloudflare Workers · D1',
     links: [['Code', 'https://github.com/Kashyeb57/quant-finance-journey']],
   },
@@ -121,15 +124,22 @@ export default function Home() {
   const topics = FIELDS.flatMap((f) => f.topics);
   const drafted = topics.filter((t) => drafts.has(t.to)).length;
   // The monitor leans toward the pointer. CSS variables, so moving never re-renders React.
+  // Mouse only (touch and pen skip it), at most once per animation frame.
   const monitor = useRef(null);
+  const frame = useRef(0);
   function tilt(e) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    const s = monitor.current.style;
-    s.setProperty('--px', (x - 0.5).toFixed(3));
-    s.setProperty('--py', (y - 0.5).toFixed(3));
-    s.setProperty('--lx', `${(x * 100).toFixed(1)}%`);
-    s.setProperty('--ly', `${(y * 100).toFixed(1)}%`);
+    if (e.pointerType !== 'mouse' || frame.current) return;
+    const {clientX, clientY, currentTarget} = e;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      const r = currentTarget.getBoundingClientRect();
+      const x = (clientX - r.left) / r.width, y = (clientY - r.top) / r.height;
+      const s = monitor.current.style;
+      s.setProperty('--px', (x - 0.5).toFixed(3));
+      s.setProperty('--py', (y - 0.5).toFixed(3));
+      s.setProperty('--lx', `${(x * 100).toFixed(1)}%`);
+      s.setProperty('--ly', `${(y * 100).toFixed(1)}%`);
+    });
   }
   function untilt() {
     monitor.current.style.setProperty('--px', '0');
@@ -140,6 +150,8 @@ export default function Home() {
     <Layout
       title="Joyeb Kashyeb · Quant finance & software"
       description="Joyeb Kashyeb: B.S. Computer Science (data science concentration), minor in Mathematics, at Jacksonville State University, graduating Fall 2027. Seeking Summer 2027 internships in quant finance, quant research, data science and software engineering. Builder of QuantProof.">
+      {/* One <main> from the hero down, so "Skip to main content" lands on the name. */}
+      <main>
       <header className={styles.heroWrap} onPointerMove={tilt} onPointerLeave={untilt}>
         <div className={clsx('container', styles.heroContainer)}>
           <div ref={monitor} className={styles.monitor}>
@@ -176,15 +188,13 @@ export default function Home() {
                   <Link className="button button--primary" to="/projects">
                     See my projects →
                   </Link>
-                  {RESUME_URL ? (
+                  {RESUME_URL && (
                     <a className="button button--secondary button--outline" href={RESUME_URL}>Resume</a>
-                  ) : (
-                    <a className="button button--secondary button--outline"
-                      href="mailto:kashyeb005@gmail.com?subject=Resume%20request">Request resume</a>
                   )}
-                  <Link className="button button--secondary button--outline" to="/about#where-to-find-me">
-                    Contact
-                  </Link>
+                  <a className="button button--secondary button--outline" href={GITHUB_URL}
+                    target="_blank" rel="noreferrer">GitHub ↗</a>
+                  <a className="button button--secondary button--outline" href={LINKEDIN_URL}
+                    target="_blank" rel="noreferrer">LinkedIn ↗</a>
                 </div>
                 {/* Counted from the content at build time (plugins/content-stats.js). */}
                 <div className={styles.statRail}>
@@ -221,9 +231,9 @@ export default function Home() {
                 </ul>
                 <p className={styles.qpLinks}>
                   <a href="https://kashyeb57-quantproof-app-snew9v.streamlit.app/" target="_blank" rel="noreferrer">Live app ↗</a>
-                  <a href="https://github.com/Kashyeb57/quantproof" target="_blank" rel="noreferrer">Source ↗</a>
-                  <a href="https://youtu.be/2x6z8SFrNXs" target="_blank" rel="noreferrer">Demo 2:41 ↗</a>
-                  <Link to="/projects">Details →</Link>
+                  <a href="https://github.com/Kashyeb57/quantproof" target="_blank" rel="noreferrer" aria-label="QuantProof source on GitHub">Source ↗</a>
+                  <a href="https://youtu.be/2x6z8SFrNXs" target="_blank" rel="noreferrer" aria-label="QuantProof demo video, 2 minutes 41 seconds">Demo 2:41 ↗</a>
+                  <Link to="/projects#quantproof" aria-label="QuantProof details">Details →</Link>
                 </p>
                 <p className={styles.watchFoot}>
                   Results from the project write-up · risk analysis under stated assumptions, not investment advice
@@ -235,7 +245,6 @@ export default function Home() {
         </div>
       </header>
 
-      <main>
         {/* Ranked evidence list: one row per project, links straight to the code. */}
         <section className={styles.section} aria-labelledby="work">
           <div className="container">
@@ -247,10 +256,12 @@ export default function Home() {
               {WORK.map((w) => (
                 <li key={w.id} className={styles.workRow}>
                   <div className={styles.workHead}>
-                    <Link to={`/projects#${w.id}`} className={styles.workName}>{w.name}</Link>
+                    <h3 className={styles.workTitle}>
+                      <Link to={`/projects#${w.id}`} className={styles.workName}>{w.name}</Link>
+                    </h3>
                     <span className={styles.workWhen}>{w.when}</span>
                   </div>
-                  <div className={styles.workBody}>
+                  <div>
                     <p className={styles.workWhat}>{w.what}</p>
                     <p className={styles.workProof}>{w.proof}</p>
                   </div>
@@ -258,8 +269,8 @@ export default function Home() {
                     <span className={styles.workStack}>{w.stack}</span>
                     <span className={styles.workLinks}>
                       {w.links.map(([label, url]) => url.startsWith('/')
-                        ? <Link key={label} to={url}>{label} →</Link>
-                        : <a key={label} href={url} target="_blank" rel="noreferrer">{label} ↗</a>)}
+                        ? <Link key={label} to={url} aria-label={`${w.name}: ${label}`}>{label} →</Link>
+                        : <a key={label} href={url} target="_blank" rel="noreferrer" aria-label={`${w.name}: ${label}`}>{label} ↗</a>)}
                     </span>
                   </div>
                 </li>
@@ -271,7 +282,7 @@ export default function Home() {
         {/* The curriculum lives on /tutorial; the homepage only points there. */}
         <section className={styles.curriculum} aria-label="Curriculum">
           <div className={clsx('container', styles.curriculumInner)}>
-            <p className={styles.sectionEyebrow}>02 · The curriculum</p>
+            <h2 className={styles.sectionEyebrow}>02 · The curriculum</h2>
             <p className={styles.curriculumRead}>
               <span><b>{FIELDS.length}</b> subjects</span>
               <span><b>{topics.length}</b> topics</span>

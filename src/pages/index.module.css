@@ -30,7 +30,7 @@
   max-width: var(--w-wide);
   margin: 0 auto;
   transform-style: preserve-3d;
-  transform: rotateX(calc(4deg - var(--py) * 8deg)) rotateY(calc(var(--px) * 11deg));
+  transform: rotateX(calc(3deg - var(--py) * 5deg)) rotateY(calc(var(--px) * 7deg));
   transition: transform 0.6s var(--ease-out);
 }
 /* back plate closes the slab */
@@ -83,12 +83,14 @@
 .monitor .heroText { transform: translateZ(24px); }
 .monitor .heroVisual { transform: translateZ(40px); }
 
-@media (max-width: 996px) {
-  .monitor, .monitor .heroText, .monitor .heroVisual { transform: none; }
+/* Phones and reduced motion: a flat screen, no casing, no pointer tilt. */
+@media (max-width: 996px), (prefers-reduced-motion: reduce) {
+  .monitor, .monitor .heroText, .monitor .heroVisual { transform: none; transition: none; }
   .sideL, .sideR, .sideT, .sideB, .glare, .monitor::before, .monitor::after { display: none; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .monitor { transform: rotateX(3deg); transition: none; }
+/* Phones: QuantProof follows the buttons; the site counts live in the curriculum strip. */
+@media (max-width: 996px) {
+  .heroText .statRail { display: none; }
 }
 
 .terminal {
@@ -367,11 +369,6 @@
 
 /* ── Sections ─────────────────────────────────────────────────────── */
 .section { padding: var(--s9) 0; }
-.sectionAlt {
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
 
 .sectionHead { max-width: var(--w-narrow); margin-bottom: var(--s6); }
 .sectionEyebrow {
@@ -389,12 +386,6 @@
   margin-bottom: var(--s2);
 }
 .sectionTitle em { font-style: normal; color: var(--g-300); }
-.sectionSub {
-  color: var(--tx-secondary);
-  font-size: 1.05rem;
-  line-height: 1.6;
-  margin-bottom: 0;
-}
 
 /* ── Curriculum strip: one readout line pointing at /tutorial ─────── */
 .curriculum {
@@ -442,6 +433,7 @@
   counter-increment: work;
 }
 .workHead { display: flex; flex-direction: column; gap: 0.2rem; }
+.workTitle { margin: 0; font-size: inherit; line-height: 1.3; }
 .workName {
   font-family: var(--ff-display);
   font-weight: 600;

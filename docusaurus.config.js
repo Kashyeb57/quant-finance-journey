@@ -59,15 +59,15 @@ const config = {
         '@type': 'Person',
         name: 'Joyeb Kashyeb',
         url: 'https://joyebkashyeb.com.np',
-        jobTitle: 'Computer Science & Data Science student (quantitative finance)',
-        alumniOf: 'Jacksonville State University',
+        jobTitle: 'Computer Science student (data science concentration, minor in Mathematics)',
+        affiliation: {'@type': 'CollegeOrUniversity', name: 'Jacksonville State University'},
         knowsAbout: [
-          'Quantitative Finance', 'Derivatives Pricing', 'Probability',
-          'Statistics', 'Stochastic Calculus', 'Machine Learning', 'Python',
+          'Quantitative Finance', 'Derivatives Pricing', 'Monte Carlo Simulation',
+          'Probability', 'Statistics', 'Python', 'SQL',
         ],
         sameAs: [
           'https://github.com/Kashyeb57',
-          'https://www.linkedin.com/in/joyeb-kashyeb-b46468361',
+          'https://www.linkedin.com/in/joyeb-kashyeb',
           'https://www.instagram.com/kashyeb57/',
         ],
       }),
@@ -174,10 +174,9 @@ const config = {
           {
             type: 'dropdown',
             label: 'Learn',
-            to: '/tutorial',
             position: 'left',
             items: [
-              {to: '/tutorial', label: 'Tutorial (all subjects)'},
+              {to: '/tutorial', label: 'Tutorial hub'},
               {to: '/docs/Introduction_and_Goals/overview', label: 'Start here'},
               {to: '/roadmap', label: 'Roadmap'},
               {to: '/notebook', label: 'Python notebook'},
@@ -241,7 +240,7 @@ const config = {
             items: [
               {label: 'About', to: '/about'},
               {
-                label: 'GitHub',
+                label: 'Site source',
                 href: 'https://github.com/Kashyeb57/quant-finance-journey',
               },
             ],
@@ -249,8 +248,8 @@ const config = {
           {
             title: 'Connect',
             items: [
-              {label: 'LinkedIn', href: 'https://www.linkedin.com/in/joyeb-kashyeb-b46468361'},
-              {label: 'GitHub', href: 'https://github.com/Kashyeb57'},
+              {label: 'LinkedIn', href: 'https://www.linkedin.com/in/joyeb-kashyeb'},
+              {label: 'GitHub profile', href: 'https://github.com/Kashyeb57'},
               {label: 'Instagram', href: 'https://www.instagram.com/kashyeb57/'},
               {label: 'Email', href: 'mailto:kashyeb005@gmail.com'},
             ],
