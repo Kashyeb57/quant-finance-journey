@@ -72,7 +72,7 @@ const PROJECTS = [
     title: 'Indicator Lab: do chart signals survive honest testing?',
     when: 'Nov 2026 to now · solo',
     status: 'Research · forward test pre-registered',
-    result: 'No signal I tested beat option costs on held-out 2024 to 2026 data. One stock strategy passed its pre-registered holdout, on QQQ only.',
+    result: 'No signal I tested beat option costs. Of 10 rules run once on held-out 2024 to 2026 data, 2 passed on price (QQQ noise-area momentum and the opening continuation); none paid for options.',
     overview: [
       'A follow-up to Brain. I took the 3-minute chart signals I was watching and tested them properly: a Python port of a popular free TradingView indicator (Self-Aware Trend System by WillyAlgoTrader), checked against TradingView bar for bar, then every filter I could think of, on 1-minute Alpaca data for SPY, QQQ, IWM, MU and AMD.',
       'The rules: build on 2019 to 2023 only, write the pass rule into the log before touching 2024 onward, run each holdout once, and charge option spreads and commissions.',
@@ -99,7 +99,7 @@ const PROJECTS = [
       },
     ],
     tags: ['Python', 'pandas', 'scikit-learn', 'FastAPI', 'Pine Script', 'Signal processing', 'Walk-forward testing', 'Options costs'],
-    links: [{ label: 'Source on GitHub', url: 'https://github.com/Kashyeb57/indicator-lab' }],
+    links: [{ label: 'All 38 tests, with charts', url: '/indicator-lab' }, { label: 'Source on GitHub', url: 'https://github.com/Kashyeb57/indicator-lab' }],
   },
   {
     id: 'brain',
