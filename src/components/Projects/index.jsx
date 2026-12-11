@@ -131,7 +131,7 @@ const PROJECTS = [
     ],
     tags: ['Python', 'Brian2', 'NumPy', 'Ridge regression', 'Backtesting with costs', 'Out-of-sample testing'],
     links: [
-      { label: 'Source on GitHub', url: 'https://github.com/Kashyeb57/quant-finance-journey/tree/main/brain' },
+      { label: 'Source on GitHub', url: 'https://github.com/Kashyeb57/sats-brain' },
       { label: 'Live research page', url: 'https://joyebkashyeb.com.np/brain' },
     ],
   },

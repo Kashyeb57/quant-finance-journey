@@ -45,7 +45,7 @@ const WORK = [
     what: 'Does a fixed 512-neuron fruit-fly circuit add anything to a ridge-regression readout on Micron 15-minute bars?',
     proof: 'Four pass rules fixed before testing. It failed all four; I published it unchanged.',
     stack: 'Python · Brian2 · NumPy',
-    links: [['Live page', '/brain'], ['Code', 'https://github.com/Kashyeb57/quant-finance-journey/tree/main/brain']],
+    links: [['Live page', '/brain'], ['Code', 'https://github.com/Kashyeb57/sats-brain']],
   },
   {
     id: 'papa-georgios', name: "Papa Georgio's Restaurant Database", when: 'Nov 2026',
