@@ -34,6 +34,13 @@ const WORK = [
     links: [['Code', 'https://github.com/Kashyeb57/quantproof'], ['Demo 2:41', 'https://youtu.be/2x6z8SFrNXs']],
   },
   {
+    id: 'indicator-lab', name: 'Indicator Lab', when: 'Nov 2026 to now',
+    what: 'Do the 3-minute chart signals I was watching survive honest testing? 134,381 signals on SPY, QQQ, IWM, MU and AMD, 2019 to 2026.',
+    proof: 'Signals hit 33 to 36% vs a 40% break-even; random hits 34%. Holdouts pre-registered and run once.',
+    stack: 'Python · scikit-learn · FastAPI · Pine Script',
+    links: [],
+  },
+  {
     id: 'brain', name: 'Brain', when: 'Sep to Oct 2026',
     what: 'Does a fixed 512-neuron fruit-fly circuit add anything to a ridge-regression readout on Micron 15-minute bars?',
     proof: 'Four pass rules fixed before testing. It failed all four; I published it unchanged.',

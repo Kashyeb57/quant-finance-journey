@@ -68,6 +68,40 @@ const PROJECTS = [
     ],
   },
   {
+    id: 'indicator-lab',
+    title: 'Indicator Lab: do chart signals survive honest testing?',
+    when: 'Nov 2026 to now · solo',
+    status: 'Research · forward test running',
+    result: 'No signal I tested beat option costs on held-out 2024 to 2026 data. One stock strategy passed its pre-registered holdout, on QQQ only.',
+    overview: [
+      'A follow-up to Brain. I took the 3-minute chart signals I was watching and tested them properly: a Python port of a popular free TradingView indicator (Self-Aware Trend System by WillyAlgoTrader), checked against TradingView bar for bar, then every filter I could think of, on 1-minute Alpaca data for SPY, QQQ, IWM, MU and AMD.',
+      'The rules: build on 2019 to 2023 only, write the pass rule into the log before touching 2024 onward, run each holdout once, and charge option spreads and commissions.',
+    ],
+    sections: [
+      {
+        heading: 'Method',
+        items: [
+          '134,381 indicator signals from 2019 to 2026, each with 38 features known at the signal; walk-forward gradient boosting and logistic regression, trained only on earlier years',
+          'A hit means 1.5 ATR in profit before a 1 ATR stop within 30 minutes; options break even at about 40% hits',
+          'Filters tried: Ehlers SuperSmoother, Ultimate Smoother, Voss and Reflex, Adaptive MACD, volume, trend alignment, opening gaps, 5-minute bars',
+          'Live local chart (FastAPI) and a Pine Script version whose signals match the Python version bar for bar',
+        ],
+      },
+      {
+        heading: 'Result',
+        items: [
+          'Signals hit 33 to 36% whatever the filter; random entries hit 34%',
+          'The machine-learning filter reached an out-of-sample AUC of 0.52: real, but far too weak to pay for option spreads',
+          'Real option prints confirmed the loss was not a model artefact: the day-start rule lost $3.62 per contract before spread and $14.18 after (1,568 trades)',
+          'A replication of the Zarattini, Aziz and Barbon (2024) noise-area momentum strategy passed its holdout on QQQ shares (Sharpe 1.26) and failed on SPY and AMD',
+          'Three frozen rules now run on new days only, priced with real option trades; the pass rule is read once, at the 60th session (about Feb 2027)',
+        ],
+      },
+    ],
+    tags: ['Python', 'pandas', 'scikit-learn', 'FastAPI', 'Pine Script', 'Signal processing', 'Walk-forward testing', 'Options costs'],
+    links: [],
+  },
+  {
     id: 'brain',
     title: 'Brain: does a fruit-fly circuit predict Micron?',
     when: 'Sep to Oct 2026 · solo',
