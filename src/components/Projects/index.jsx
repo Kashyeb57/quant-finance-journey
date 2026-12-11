@@ -71,7 +71,7 @@ const PROJECTS = [
     id: 'indicator-lab',
     title: 'Indicator Lab: do chart signals survive honest testing?',
     when: 'Nov 2026 to now · solo',
-    status: 'Research · forward test running',
+    status: 'Research · forward test pre-registered',
     result: 'No signal I tested beat option costs on held-out 2024 to 2026 data. One stock strategy passed its pre-registered holdout, on QQQ only.',
     overview: [
       'A follow-up to Brain. I took the 3-minute chart signals I was watching and tested them properly: a Python port of a popular free TradingView indicator (Self-Aware Trend System by WillyAlgoTrader), checked against TradingView bar for bar, then every filter I could think of, on 1-minute Alpaca data for SPY, QQQ, IWM, MU and AMD.',
@@ -94,7 +94,7 @@ const PROJECTS = [
           'The machine-learning filter reached an out-of-sample AUC of 0.52: real, but far too weak to pay for option spreads',
           'Real option prints confirmed the loss was not a model artefact: the day-start rule lost $3.62 per contract before spread and $14.18 after (1,568 trades)',
           'A replication of the Zarattini, Aziz and Barbon (2024) noise-area momentum strategy passed its holdout on QQQ shares (Sharpe 1.26) and failed on SPY and AMD',
-          'Three frozen rules now run on new days only, priced with real option trades; the pass rule is read once, at the 60th session (about Feb 2027)',
+          'Three frozen rules were pre-registered on Nov 9, 2026, to be judged only on later sessions with real option prices; the pass rule is read once, at the 60th session (about Feb 2027)',
         ],
       },
     ],
