@@ -133,8 +133,9 @@ export default function TradeLevels({ seriesRef, lastBarRef, trade, ticker, tfSe
 
   useEffect(() => () => {
     const { series, layer } = ref.current;
-    if (series && layer) { try { series.detachPrimitive(layer.layer); } catch (_) {} }
-  }, []);
+    // Skip once the chart is removed (seriesRef nulled): detaching then queues a redraw on the dead chart and throws.
+    if (series && layer && seriesRef.current === series) { try { series.detachPrimitive(layer.layer); } catch (_) {} }
+  }, [seriesRef]); // a ref object: stable, so this still runs only on unmount
 
   return null;
 }

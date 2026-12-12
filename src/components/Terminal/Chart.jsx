@@ -11,6 +11,7 @@ import GexProfile from './GexProfile';
 import TradeLevels from './TradeLevels';
 import { ChartSkeleton } from './Skeletons';
 import { OVERLAY_LABEL, lastClosedTime, requestOverlay, createOverlay, ema } from './chartOverlay.mjs';
+import { computeStudies, createStudies } from './tvStudies.mjs';
 
 /*
  * Live price chart.
@@ -129,7 +130,7 @@ function gexLevels(rows, S) {
   };
 }
 
-function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef }) {
+function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies = false }) {
   const wrapRef = useRef(null);
   const chartRef = useRef(null);
   const seriesRef = useRef(null);
@@ -178,6 +179,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef }) {
   const libRef = useRef(null);
   const emaRef = useRef(null); // 200 EMA line
   const overlayRef = useRef(null);
+  const studiesRef = useRef(null); // layout 3: his TradingView indicators
   const noteBars = (bars) => {
     barsRef.current = bars;
     if (emaRef.current) emaRef.current.setData(ema(bars, 200));
@@ -361,8 +363,12 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef }) {
       const show = viewBarsRef.current; // read before setData, which can move the range
       viewSetAtRef.current = Date.now();
       seriesRef.current.setData(bars);
-      const n = bars.length;
-      chartRef.current.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - show) - 0.5, to: n - 1 + RIGHT_PAD_BARS });
+      // Anchor the view to the right edge by bar spacing, not by logical index: other series can
+      // still hold the previous timeframe's times here, and an index-based view jumps to the start
+      // of the history once they are replaced.
+      const ts = chartRef.current.timeScale();
+      ts.applyOptions({ rightOffset: RIGHT_PAD_BARS, barSpacing: (ts.width() || 600) / (Math.min(show, bars.length) + RIGHT_PAD_BARS) });
+      ts.scrollToRealTime();
       noteBars(bars);
       lastBarRef.current = bars[bars.length - 1];
       synced = lastBarRef.current.time;
@@ -524,6 +530,34 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef }) {
     return () => { alive = false; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [overlayOn, barsKey, colorMode]);
+
+  /* ---- layout 3: Quant Velocity, PSAR trend and Adaptive MACD, recomputed when a bar closes ---- */
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (emaRef.current) emaRef.current.applyOptions({ color: studies ? '#FF5252' : '#f59e0b' }); // his 200 EMA is red
+    const mine = barsKey.startsWith(`${ticker}|${timeframe}|`);
+    if (!studies || !chart || !libRef.current || !seriesRef.current || !barsRef.current || !mine) {
+      if (studiesRef.current && (!studies || studiesRef.current.chart !== chart)) {
+        studiesRef.current.remove();
+        studiesRef.current = null;
+      }
+      return undefined;
+    }
+    let alive = true;
+    const gran = cryptoGran(timeframe);
+    const closed = barsRef.current.filter((b) => b.time + gran <= Date.now() / 1000);
+    // The PSAR exits use a 1-minute trend filter, so slower charts also need 1m bars.
+    (timeframe === '1Min' ? Promise.resolve({ bars: closed }) : fetchBars(ticker, '1Min'))
+      .then(({ bars: oneMin }) => {
+        if (!alive || chartRef.current !== chart || !seriesRef.current) return;
+        if (studiesRef.current && studiesRef.current.chart !== chart) studiesRef.current = null;
+        if (!studiesRef.current) studiesRef.current = createStudies(libRef.current, chart, seriesRef.current);
+        studiesRef.current.set(computeStudies(closed, oneMin, gran));
+      })
+      .catch(() => { /* the next closed bar tries again */ });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studies, barsKey, colorMode]);
 
   /* ---- countdown to the current candle's close (updates every second) ---- */
   useEffect(() => {

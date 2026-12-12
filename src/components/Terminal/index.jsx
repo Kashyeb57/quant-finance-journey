@@ -27,6 +27,10 @@ import styles from './styles.module.css';
  * the space / neocloud themes). Pick a sector tab → its symbols appear;
  * pick a symbol → every section follows it. Every symbol supports every
  * timeframe offered by the chart (1m · 3m · 5m · 15m · 1H · 1D).
+ *
+ * Layouts: 1 = one chart (5m by default); 2 = two charts of the same symbol
+ * side by side (5m and 3m by default, each with its own timeframe buttons);
+ * 3 = one 3m chart with Joyeb's TradingView indicators (tvStudies.mjs) plus SATS.
  */
 
 const tickerLabel = (t) => (t === 'BTC-USD' ? '₿ BTC' : t);
@@ -40,11 +44,20 @@ export default function Terminal() {
     setExp(''); // another stock's expiry dates may not exist
   };
   const [section, setSection] = useState(() => sectionOf('MU'));
-  const [timeframe, setTimeframe] = useState('3Min');
+  const [timeframe, setTimeframe] = useState('5Min');
+  const [timeframe2, setTimeframe2] = useState('3Min'); // the second chart in layout 2
+  const [charts, setCharts] = useState(1); // layout: 1 chart, 2 side by side, 3 with his TradingView indicators
   const [source, setSource] = useState(null);
   const onChartStatus = useCallback((s) => setSource(s.source), []); // stable, so the memoized chart is not re-rendered
   const [chartOpen, setChartOpen] = useState(true);
   const [newsOpen, setNewsOpen] = useState(true);
+  // Two charts need the width, so layout 2 folds the news away (one click reopens it).
+  const pickLayout = (n) => {
+    if (n !== charts) setTimeframe(n === 3 ? '3Min' : '5Min'); // his TradingView chart is 3m
+    setCharts(n);
+    setChartOpen(true);
+    setNewsOpen(n !== 2);
+  };
   const deckRef = useRef(null); // fullscreen target — the whole deck (chart + news)
   const [split, setSplit] = useState(0.62); // chart's share of the width (0–1)
   const draggingRef = useRef(false);
@@ -124,6 +137,25 @@ export default function Terminal() {
             {tickerLabel(t)}
           </button>
         ))}
+        <span className={styles.layoutPick} role="group" aria-label="Chart layout">
+          {[[1, 'One chart (5m)'], [2, 'Two charts side by side (5m and 3m)'], [3, 'TradingView indicators (3m)']].map(([n, label]) => (
+            <button
+              key={n}
+              type="button"
+              className={`${styles.tickerBtn} ${styles.layoutBtn} ${charts === n ? styles.tickerBtnActive : ''}`}
+              onClick={() => pickLayout(n)}
+              aria-pressed={charts === n}
+              aria-label={label}
+              title={label}
+            >
+              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <rect x="2.5" y="2.5" width="15" height="15" rx="2.5" />
+                {n === 2 && <line x1="10" y1="2.5" x2="10" y2="17.5" />}
+                {n === 3 && <><line x1="2.5" y1="12.5" x2="17.5" y2="12.5" /><polyline points="5,9.5 8,6.5 11,8.5 15,5" /></>}
+              </svg>
+            </button>
+          ))}
+        </span>
       </div>
 
       <Board
@@ -149,7 +181,13 @@ export default function Terminal() {
                     <BrowserOnly fallback={<div className={styles.chartArea}><ChartSkeleton /></div>}>
                       {() => {
                         const Chart = require('./Chart').default;
-                        return <Chart ticker={ticker} timeframe={timeframe} setTimeframe={setTimeframe} onStatus={onChartStatus} fsTargetRef={deckRef} />;
+                        // Same wrapper in both layouts, so switching never remounts the main chart.
+                        return (
+                          <div className={styles.chartPair}>
+                            <Chart ticker={ticker} timeframe={timeframe} setTimeframe={setTimeframe} onStatus={onChartStatus} fsTargetRef={deckRef} studies={charts === 3} />
+                            {charts === 2 && <Chart ticker={ticker} timeframe={timeframe2} setTimeframe={setTimeframe2} fsTargetRef={deckRef} />}
+                          </div>
+                        );
                       }}
                     </BrowserOnly>
                     {live && <div className={styles.fsChain}><LiveChainStrip snap={live} /></div>}

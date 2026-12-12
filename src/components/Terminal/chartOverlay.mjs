@@ -74,7 +74,7 @@ export function triangleColors(m) {
 }
 
 /* A series primitive that runs draw(context, series, timeScale) in media pixels. */
-function canvasLayer(draw, zOrder) {
+export function canvasLayer(draw, zOrder) {
   let ctx = null;
   const renderer = {
     draw(target) {
@@ -164,7 +164,7 @@ export function createOverlay(LC, chart, candles) {
     return lowerData.filter((p) => !r || (p.time >= r.from && p.time <= r.to)).map((p) => p.value);
   };
   const zeroScale = { autoscaleInfoProvider: (original) => robustRange(visibleLower()) || withZero(original()) };
-  const lower = chart.addSeries(LC.LineSeries, { ...quiet, ...zeroScale, color: LOWER_COLOR, lineWidth: 2 }, 1);
+  const lower = chart.addSeries(LC.LineSeries, { ...quiet, ...zeroScale, color: LOWER_COLOR, lineWidth: 2 }, chart.panes().length); // a pane of its own (layout 3 adds another)
   lower.createPriceLine({ price: 0, color: 'rgba(120,123,134,0.75)', lineStyle: 2, lineWidth: 1, axisLabelVisible: false });
   const stems = stemLayer();
   lower.attachPrimitive(stems.layer);
@@ -174,7 +174,7 @@ export function createOverlay(LC, chart, candles) {
   const panes = chart.panes();
   if (panes.length > 1) {
     panes[0].setStretchFactor(0.78);
-    panes[1].setStretchFactor(0.22);
+    lower.getPane().setStretchFactor(0.22);
   }
   return {
     chart,

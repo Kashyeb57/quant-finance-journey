@@ -456,6 +456,17 @@
   flex: 1;
   min-height: 460px;
 }
+/* Layout 2: two charts side by side (same symbol, own timeframe each). */
+.chartPair { display: flex; flex: 1; min-height: 0; }
+.chartPair > * { flex: 1 1 0; min-width: 0; }
+.chartPair > * + * { border-left: 1px solid var(--line); }
+@media (max-width: 860px) {
+  .chartPair { flex-direction: column; }
+  .chartPair > * + * { border-left: 0; border-top: 1px solid var(--line); }
+}
+.layoutPick { display: inline-flex; gap: 0.35rem; margin-left: auto; }
+.layoutBtn { display: inline-flex; align-items: center; padding: 0.3rem 0.4rem; }
+
 .gexProfile {
   width: var(--gex-w, 210px);
   flex-shrink: 0;
