@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ema, rsi, slope, parabolicSar, adx, quantVelocity, oneMinuteTrend, computeStudies } from '../src/components/Terminal/tvStudies.mjs';
+import { ema, rsi, slope, parabolicSar, adx, quantVelocity, oneMinuteTrend, computeStudies, ultimateSmoother, ultimateOsc } from '../src/components/Terminal/tvStudies.mjs';
 
 /* Deterministic bars: a drift plus noise, one per `step` seconds. */
 function makeBars(n, { drift = 0, step = 180, seed = 7, start = 100 } = {}) {
@@ -80,4 +80,23 @@ test('computeStudies draws only finite values on real bar times', () => {
   for (const k of ['hist', 'macd', 'signal']) for (const p of d.pane[k]) assert.ok(Number.isFinite(p.value));
   assert.equal(d.bars.length, bars.length);
   assert.ok(d.pane.macd.length > 500);
+});
+
+test('ultimate smoother passes a flat price through unchanged', () => {
+  const out = ultimateSmoother(new Array(50).fill(42), 26);
+  for (const v of out) assert.ok(Math.abs(v - 42) < 1e-9);
+});
+
+test('ultimateOsc uses regular-session bars only and marks every slope turn', () => {
+  const t0 = Date.UTC(2026, 11, 10, 13, 0) / 1000; // 08:00 New York, 3-minute bars to 16:57
+  const bars = Array.from({ length: 180 }, (_, i) => {
+    const close = 100 + Math.sin(i / 8);
+    return { time: t0 + i * 180, open: close, high: close, low: close, close, volume: 1 };
+  });
+  const { lower, lowerMarks } = ultimateOsc(bars, 180);
+  assert.equal(lower.length, 130); // 09:30 through 15:57
+  assert.equal(lower[0].time, t0 + 30 * 180);
+  assert.ok(lowerMarks.length >= 3);
+  const at = new Map(lower.map((p) => [p.time, p.value]));
+  for (const m of lowerMarks) assert.equal(m.value, at.get(m.time));
 });

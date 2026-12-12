@@ -4,7 +4,8 @@
  *   Quant Velocity [Vol + RSI + Warnings + Quality]   (price pane)
  *   Parabolic SAR + 200 EMA + MACD (Trend Filtered)   (price pane)
  *   Adaptive MACD Final (Inflection-Filtered)         (own pane)
- * SATS-US is not here: the server overlay (chartOverlay.mjs) already draws it.
+ * SATS-US: the server overlay (chartOverlay.mjs) draws SATS with the SuperSmoother filter;
+ * ultimateOsc() swaps its lower pane for SATS-US's Ultimate Smoother line. Markers stay the server's.
  * Ported from his Pine v5 sources. An indicator, not advice.
  */
 import { canvasLayer } from './chartOverlay.mjs';
@@ -242,6 +243,39 @@ export function computeStudies(bars, oneMin, gran) {
   const qv = quantVelocity(bars);
   const ps = psarTrend(bars, oneMinuteTrend(bars, oneMin, gran));
   return { lines: qv.lines, fills: [ps.fill, qv.fill], bars: qv.bars, marks: [...qv.marks, ...ps.marks], pane: adaptiveMacd(bars) };
+}
+
+/* ---------- SATS-US lower pane (Ultimate Smoother 12/26), replacing the server's SuperSmoother line ---------- */
+
+/** Ehlers Ultimate Smoother (TASC Apr 2024), as f_ultimateSmoother in his SATS-US script. */
+export function ultimateSmoother(src, n) {
+  const f = 1.414 * Math.PI / n, a1 = Math.exp(-f);
+  const c2 = 2 * a1 * Math.cos(f), c3 = -a1 * a1, c1 = (1 + c2 - c3) / 4;
+  const out = src.slice();
+  for (let i = 3; i < src.length; i++) out[i] = (1 - c1) * src[i] + (2 * c1 - c2) * src[i - 1] - (c1 + c3) * src[i - 2] + c2 * out[i - 1] + c3 * out[i - 2];
+  return out;
+}
+
+const NY = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const nyMinute = (t) => { const [h, m] = NY.format(new Date(t * 1000)).split(':'); return +h * 60 + +m; };
+
+/** Blue line and yellow turn stems in the server overlay's { lower, lowerMarks } shape. Regular session only, like his RTH chart. */
+export function ultimateOsc(bars, gran) {
+  const tf = gran / 60;
+  const rth = tf < 1440 ? bars.filter((b) => { const m = nyMinute(b.time); return m + tf > 570 && m < 960; }) : bars;
+  const close = rth.map((b) => b.close);
+  const fast = ultimateSmoother(close, 12), slow = ultimateSmoother(close, 26);
+  const osc = fast.map((v, i) => v - slow[i]);
+  const gap = Math.max(3 * gran, 1800); // no line across the night
+  const lower = [], lowerMarks = [];
+  rth.forEach((b, i) => {
+    const next = rth[i + 1];
+    lower.push(next && next.time - b.time > gap ? { time: b.time, value: osc[i], color: 'transparent' } : { time: b.time, value: osc[i] });
+    if (i < 2) return;
+    const s = osc[i] - osc[i - 1], prev = osc[i - 1] - osc[i - 2];
+    if ((s > 0 && prev <= 0) || (s < 0 && prev >= 0)) lowerMarks.push({ time: b.time, value: osc[i], color: C.yellow });
+  });
+  return { lower, lowerMarks };
 }
 
 /* ---------- drawing ---------- */

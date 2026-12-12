@@ -11,7 +11,7 @@ import GexProfile from './GexProfile';
 import TradeLevels from './TradeLevels';
 import { ChartSkeleton } from './Skeletons';
 import { OVERLAY_LABEL, lastClosedTime, requestOverlay, createOverlay, ema } from './chartOverlay.mjs';
-import { computeStudies, createStudies } from './tvStudies.mjs';
+import { computeStudies, createStudies, ultimateOsc } from './tvStudies.mjs';
 
 /*
  * Live price chart.
@@ -519,7 +519,9 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
         if (!alive || chartRef.current !== chart || !seriesRef.current) return;
         if (overlayRef.current && overlayRef.current.chart !== chart) overlayRef.current = null;
         if (!overlayRef.current) overlayRef.current = createOverlay(libRef.current, chart, seriesRef.current);
-        overlayRef.current.set(r);
+        // Layout 3 mirrors his SATS-US chart, whose blue line is the Ultimate Smoother, not the server's SuperSmoother.
+        const gran = cryptoGran(timeframe);
+        overlayRef.current.set(studies ? { ...r, ...ultimateOsc(barsRef.current.filter((b) => b.time + gran <= Date.now() / 1000), gran) } : r);
         setOverlayStatus(r.status);
         setTrade(r.trade || null);
         // The server's copy of the candles can be a few seconds behind the chart's.
@@ -529,7 +531,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
     load(5);
     return () => { alive = false; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overlayOn, barsKey, colorMode]);
+  }, [overlayOn, barsKey, colorMode, studies]);
 
   /* ---- layout 3: Quant Velocity, PSAR trend and Adaptive MACD, recomputed when a bar closes ---- */
   useEffect(() => {
