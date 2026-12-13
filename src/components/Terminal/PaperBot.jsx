@@ -15,8 +15,8 @@ import styles from './styles.module.css';
 const POLL_MS = 15000;
 const SLEEVES = [
   { id: 'stock', name: 'Stock', what: 'SPY + MU shares, $10,000 a trade' },
-  { id: 'spy_opt', name: 'SPY options', what: 'same-day calls / puts, $10,000 budget' },
-  { id: 'mu_opt', name: 'MU options', what: 'nearest-expiry calls / puts, $10,000 budget' },
+  { id: 'spy_opt', name: 'SPY options', what: '5 at-the-money same-day calls / puts, $10,000 budget' },
+  { id: 'mu_opt', name: 'MU options', what: '5 at-the-money nearest-expiry calls / puts, $10,000 budget' },
 ];
 const SLEEVE_NAME = Object.fromEntries(SLEEVES.map((s) => [s.id, s.name]));
 
