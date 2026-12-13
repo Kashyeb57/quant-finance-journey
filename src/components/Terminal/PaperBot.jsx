@@ -14,9 +14,9 @@ import styles from './styles.module.css';
 
 const POLL_MS = 15000;
 const SLEEVES = [
-  { id: 'stock', name: 'Stock', what: 'SPY + MU shares, $10,000 a trade' },
-  { id: 'spy_opt', name: 'SPY options', what: '5 at-the-money same-day calls / puts, $10,000 budget' },
-  { id: 'mu_opt', name: 'MU options', what: '5 at-the-money nearest-expiry calls / puts, $10,000 budget' },
+  { id: 'stock', name: 'Stock', what: 'SPY + MU shares, $10,000 a trade, 8:30 AM-2:55 PM CT' },
+  { id: 'spy_opt', name: 'SPY options', what: '2 at-the-money same-day calls / puts, 8:35 AM-2:20 PM CT' },
+  { id: 'mu_opt', name: 'MU options', what: '2 at-the-money nearest-expiry calls / puts, 8:35 AM-2:20 PM CT' },
 ];
 const SLEEVE_NAME = Object.fromEntries(SLEEVES.map((s) => [s.id, s.name]));
 
@@ -229,8 +229,8 @@ export default function PaperBot() {
       )}
 
       <div className={styles.pfFoot}>
-        Paper money only. Rule: SATS flip on 3-minute bars kept by a SuperSmoother turn; exit at a 1 ATR stop, after
-        30 minutes, or by 2:55 PM CT (options by 2:00 PM CT). The research found no proven edge for it, so this is a
+        Paper money only. Rule: SATS flip on 3-minute bars kept by a SuperSmoother turn; exit at a 1 ATR stop, when SATS
+        flips against the trade (grey FLAT or opposite triangle), after 30 minutes, or by 2:55 PM CT (options by 2:20 PM CT). The research found no proven edge for it, so this is a
         live test, not a money maker. Each sleeve starts off; switching one off stops new trades only.
         {d.seen_at && <> · report {clock(d.seen_at)}</>}
       </div>
