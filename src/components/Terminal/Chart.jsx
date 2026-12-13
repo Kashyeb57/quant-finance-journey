@@ -12,6 +12,7 @@ import TradeLevels from './TradeLevels';
 import { ChartSkeleton } from './Skeletons';
 import { OVERLAY_LABEL, lastClosedTime, requestOverlay, createOverlay, ema } from './chartOverlay.mjs';
 import { computeStudies, createStudies, ultimateOsc } from './tvStudies.mjs';
+import { GAMMA_SYMBOLS, gammaReading } from './gamma.mjs';
 
 /*
  * Live price chart.
@@ -130,7 +131,7 @@ function gexLevels(rows, S) {
   };
 }
 
-function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies = false }) {
+function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies = false, gamma = false }) {
   const wrapRef = useRef(null);
   const chartRef = useRef(null);
   const seriesRef = useRef(null);
@@ -180,6 +181,8 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
   const emaRef = useRef(null); // 200 EMA line
   const overlayRef = useRef(null);
   const studiesRef = useRef(null); // layout 3: his TradingView indicators
+  const [gammaRows, setGammaRows] = useState(null); // { sym, rows }: today's option open interest for the gamma badge
+  const [gammaNow, setGammaNow] = useState(null);   // gammaReading() for the main chart
   const noteBars = (bars) => {
     barsRef.current = bars;
     if (emaRef.current) emaRef.current.setData(ema(bars, 200));
@@ -673,6 +676,31 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
     return () => { cancelled = true; clearInterval(id); };
   }, [gexTarget, gexFollows, ticker, gexExp, showGex]);
 
+  /* ---- main chart: dealer-gamma badge (indicator-lab research), SPY daily and MU on expiry days ---- */
+  useEffect(() => {
+    setGammaRows(null); setGammaNow(null);
+    if (!gamma || !GAMMA_SYMBOLS.includes(ticker)) return undefined;
+    let alive = true;
+    const load = () => getGex(ticker, 'day')
+      .then((d) => { if (alive && d && Array.isArray(d.rows)) setGammaRows({ sym: ticker, rows: d.rows, spot: d.spot }); })
+      .catch(() => { /* the next refresh tries again */ });
+    load();
+    const id = setInterval(load, GEX_REFRESH_MS); // open interest is fixed intraday; this only catches a failed first load
+    return () => { alive = false; clearInterval(id); };
+  }, [gamma, ticker]);
+  useEffect(() => {
+    if (!gammaRows || gammaRows.sym !== ticker) return undefined;
+    const tick = () => {
+      // The live candle, unless it still belongs to the previous symbol (then the chain's own, delayed price).
+      const live = lastBarRef.current && lastBarRef.current.close;
+      const S = live && Math.abs(live / gammaRows.spot - 1) < 0.05 ? live : gammaRows.spot;
+      setGammaNow(gammaReading(ticker, gammaRows.rows, S, Date.now()));
+    };
+    tick();
+    const id = setInterval(tick, 30000);
+    return () => clearInterval(id);
+  }, [gammaRows, ticker]);
+
   /* ---- re-price the gamma flip + walls at the LIVE spot (every ~2s) ---- */
   useEffect(() => {
     // Guard against pricing a stale chain (still the previous instrument) after
@@ -848,6 +876,24 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
           <span className={styles.gexBadgeSym}>{OVERLAY_LABEL}</span>
           {' '}
           <span className={overlayStatus.tone === 'up' ? styles.up : overlayStatus.tone === 'down' ? styles.down : ''}>{overlayStatus.text}</span>
+        </div>
+      )}
+      {status === 'ok' && gammaNow && (
+        <div
+          className={`${styles.gexBadge} ${styles.gammaBadge}`}
+          style={{ top: 40 + 26 * ((overlayOn && overlayStatus ? 1 : 0) + (showGex ? 1 : 0)) }}
+          title={gammaNow.note
+            ? 'MU has a gamma reading only on days some of its options expire.'
+            : `Dealer gamma on ${ticker} options expiring today, ranked against past readings of this half hour (${gammaNow.pct} of 100). `
+              + 'In the indicator-lab tests (SPY 2024-26, MU expiry days), high gamma meant the next 30 minutes moved about half as much as low gamma. '
+              + 'It does not say up or down. Information only, not advice.'}
+        >
+          {gammaNow.note || (
+            <>
+              <span className={styles.gexBadgeSym}>GAMMA {gammaNow.level}</span>
+              {` · ${gammaNow.pct} of 100 · ${gammaNow.level === 'HIGH' ? 'calmer' : gammaNow.level === 'LOW' ? 'bigger moves' : 'normal'} next 30 min`}
+            </>
+          )}
         </div>
       )}
       {status === 'ok' && showGex && (

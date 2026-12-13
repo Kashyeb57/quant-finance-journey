@@ -185,7 +185,7 @@ export default function Terminal() {
                         // Same wrapper in every layout, so switching never remounts the charts already shown.
                         return (
                           <div className={styles.chartPair}>
-                            <Chart ticker={ticker} timeframe={timeframe} setTimeframe={setTimeframe} onStatus={onChartStatus} fsTargetRef={deckRef} />
+                            <Chart ticker={ticker} timeframe={timeframe} setTimeframe={setTimeframe} onStatus={onChartStatus} fsTargetRef={deckRef} gamma />
                             {charts >= 2 && <Chart ticker={ticker} timeframe={timeframe2} setTimeframe={setTimeframe2} fsTargetRef={deckRef} />}
                             {charts === 3 && <Chart ticker={ticker} timeframe={timeframe3} setTimeframe={setTimeframe3} fsTargetRef={deckRef} studies />}
                           </div>

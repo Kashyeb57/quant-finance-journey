@@ -1403,6 +1403,8 @@
 .deck:fullscreen .chartArea { min-height: 240px; }
 
 /* Overlay state badge: under the toolbar, one line lower when the GEX badge is showing. */
+/* Dealer-gamma badge: wraps inside a narrow chart, and takes the mouse so its explanation shows on hover. */
+.gammaBadge { display: block; max-width: calc(100% - 16px); white-space: normal; pointer-events: auto; cursor: help; }
 .gexBadge.overlayBadge { top: 40px; }
 .gexBadge.overlayBadgeLow { top: 66px; }
 
