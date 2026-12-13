@@ -18,9 +18,11 @@
  *   TRADE_TOKEN  — owner-only passphrase gating POST /_m/order and /_m/cancel.
  *                  Set with `wrangler secret put TRADE_TOKEN`. Without it, the
  *                  write endpoints reject everything (read endpoints unaffected).
+ *   BOT_REPORT_TOKEN — lets the paper bot on the VM publish its report (POST /_m/bot/report).
  */
 
 import { handleBrain } from './brain.mjs';
+import { handleBot } from './bot.mjs';
 
 const ALPACA = 'https://data.alpaca.markets/v2/stocks';
 // Paper TRADING API — the account + open positions for the portfolio panel.
@@ -1353,6 +1355,10 @@ export default {
 
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
+    }
+
+    if (url.pathname === '/_m/bot' || url.pathname.startsWith('/_m/bot/')) {
+      return handleBot(request, env, url, { json, ownerOk, safeEq });
     }
 
     if (url.pathname.startsWith('/_m/brain/')) {

@@ -39,8 +39,14 @@ export function gammaReading(sym, rows, spot, nowMs) {
   const today = rows.filter((r) => nyClock(r.e).day === now.day);
   // the research needed at least 10 contracts with open interest
   if (today.reduce((n, r) => n + (r.coi > 0) + (r.poi > 0), 0) < 10) return sym === 'MU' ? { note: 'No MU expiry today' } : null;
-  const musd = netGamma(today, spot, Math.max(960 - now.min, 5), ref.iv) / 1e6;
-  const hh = Math.min(Math.max(now.min, 600), 900); // reference slots are 10:00..15:00
+  return gammaLevel(sym, netGamma(today, spot, Math.max(960 - now.min, 5), ref.iv) / 1e6, nowMs);
+}
+
+/** { level, pct, musd } of a reading musd ($M) taken at nowMs, against the same half hour in the research. */
+export function gammaLevel(sym, musd, nowMs) {
+  const ref = REF[sym];
+  if (!ref || !Number.isFinite(musd)) return null;
+  const hh = Math.min(Math.max(nyClock(nowMs).min, 600), 900); // reference slots are 10:00..15:00
   const slot = ref.slots[`${String(Math.floor(hh / 60)).padStart(2, '0')}:${hh % 60 < 30 ? '00' : '30'}`];
   const pct = Math.round((100 * slot.q.filter((x) => x < musd).length) / slot.q.length);
   return { level: musd <= slot.lo ? 'LOW' : musd > slot.hi ? 'HIGH' : 'MID', pct, musd };

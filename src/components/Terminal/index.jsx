@@ -20,7 +20,7 @@ import styles from './styles.module.css';
  *
  * The deck is the first row of one connected board (./Board): option chain,
  * expected move, IV surface, OI depth, P&L, SATS, regime and account tiles sit
- * side by side below it, then the paper portfolio. Every tile collapses and
+ * side by side below it, then the paper portfolio and the paper bot. Every tile collapses and
  * moves; the layout is remembered in this browser.
  *
  * Tickers are grouped into sectors (mirrors the Robinhood watchlists +
@@ -239,6 +239,17 @@ export default function Terminal() {
                 {() => {
                   const Portfolio = require('./Portfolio').default;
                   return <Portfolio />;
+                }}
+              </BrowserOnly>
+            ),
+          },
+          bot: {
+            title: 'Paper bot',
+            render: () => (
+              <BrowserOnly fallback={<div className={styles.portfolio}><PortfolioSkeletonBody /></div>}>
+                {() => {
+                  const PaperBot = require('./PaperBot').default;
+                  return <PaperBot />;
                 }}
               </BrowserOnly>
             ),

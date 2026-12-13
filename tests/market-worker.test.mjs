@@ -12,6 +12,7 @@ import { root } from './extract.mjs';
 const dir = mkdtempSync(path.join(os.tmpdir(), 'market-worker-'));
 const file = path.join(dir, 'worker.mjs');
 copyFileSync(path.join(root, 'market/src/brain.mjs'), path.join(dir, 'brain.mjs'));
+copyFileSync(path.join(root, 'market/src/bot.mjs'), path.join(dir, 'bot.mjs'));
 copyFileSync(path.join(root, 'market/src/worker.js'), file);
 
 const cache = new Map();

@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 24
       - name: Verify Worker routes and paper-order safeguards
-        run: node --test tests/market-worker.test.mjs tests/brain-worker.test.mjs
+        run: node --test tests/market-worker.test.mjs tests/brain-worker.test.mjs tests/bot-worker.test.mjs
         env:
           BRAIN_TESTS_REQUIRE_SQLITE: '1'
       - name: Deploy with Wrangler

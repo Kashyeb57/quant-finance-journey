@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
  * Kept in this browser's localStorage so the page opens the way it was left
  * (guarded: storage can be unavailable, and the defaults still work).
  *
- * A "full" row holds one wide block (the chart + news deck, the portfolio);
+ * A "full" row holds one wide block (the chart + news deck, the portfolio, the paper bot);
  * it moves up and down as a whole. Any other tile moves left/right within its
  * row, or up/down into the neighbouring row of tiles; next to a full row (or
  * at an edge) it starts a row of its own.
@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 const KEY = 'terminal.board.v1';
 
-export const FULL_ROWS = ['chart', 'portfolio'];
+export const FULL_ROWS = ['chart', 'portfolio', 'bot'];
 export const DEFAULT_ROWS = [
   ['chart'],
   ['chain', 'moves'],
@@ -21,6 +21,7 @@ export const DEFAULT_ROWS = [
   ['sats', 'regime', 'breadth'],
   ['equity', 'sharpe', 'vol', 'positions'],
   ['portfolio'],
+  ['bot'],
 ];
 // The owner's live-options tile: on the board only while his PC bridge runs.
 const LIVE = 'live';

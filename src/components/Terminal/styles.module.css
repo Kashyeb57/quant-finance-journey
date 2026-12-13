@@ -954,6 +954,7 @@
 
 .pfTableWrap { overflow-x: auto; }
 .pfTable {
+  display: table; /* Infima makes tables display:block, which ignores width: 100% */
   width: 100%;
   border-collapse: collapse;
   font-family: var(--ff-mono);
@@ -1000,6 +1001,42 @@
   font-size: 0.88rem;
 }
 .pfEmpty strong { color: var(--ifm-color-emphasis-800); }
+/* Paper bot panel: reuses the portfolio look; only the switch, owner row and activity log are new. */
+.botWhat { display: block; font-size: 0.72rem; color: var(--tx-muted); white-space: normal; }
+.botBtn {
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm, 6px);
+  background: var(--bg-sunken);
+  color: inherit;
+  cursor: pointer;
+}
+.botBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.botOwner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1rem;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font-size: 0.78rem;
+  color: var(--tx-muted);
+}
+.botOwner input {
+  font: inherit;
+  padding: 0.15rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-sunken);
+  color: inherit;
+}
+.botLog { padding: 0.6rem 1rem; font-size: 0.78rem; }
+.botLog ul { list-style: none; margin: 0.4rem 0 0; padding: 0; font-family: var(--ff-mono); }
+.botLog li { padding: 0.15rem 0; color: var(--ifm-color-emphasis-700); }
+.botLog li span { color: var(--tx-muted); margin-right: 0.5rem; }
 .pfFoot {
   padding: 0.55rem 1rem;
   border-top: 1px solid var(--line);
