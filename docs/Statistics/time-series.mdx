@@ -1,25 +1,176 @@
 ---
 sidebar_position: 5
 title: Time Series
-description: AR, MA, ARMA, ARIMA, and GARCH models for financial data. Notes in progress.
-sidebar_class_name: soon
+description: Stationarity, autocorrelation, AR, MA, ARMA and ARIMA models, unit roots, vector autoregressions and cointegration, and volatility models (ARCH, GARCH, EWMA), with MIT's four time-series lectures, problem sets and case studies.
 ---
 
 # Time Series
 
-AR, MA, ARMA, ARIMA, and GARCH models for financial data.
+A return series is not a bag of independent draws: today's value carries information about
+tomorrow's, and quiet and violent periods cluster. Time-series models describe that memory so it can
+be forecast, tested and used for risk.
 
-<ComingSoon
-  eta="On the roadmap"
-  covers={[
-    'Autocorrelation and stationarity',
-    'AR, MA, and ARMA models',
-    'ARIMA and differencing',
-    'Volatility clustering and GARCH',
-    'Forecasting and backtesting on returns',
-  ]}
-  meanwhile={[
-    { label: 'Distributions', to: '/docs/Probability/distributions' },
-    { label: 'Analysis of Financial Time Series — Tsay (library)', to: '/books' },
-  ]}
-/>
+## Stationarity: the assumption everything rests on
+
+A series is **(weakly) stationary** when its mean, its variance and its autocovariances do not change
+over time: $\mathrm{Cov}(X_t, X_{t-k})$ depends only on the lag $k$, not on $t$.
+
+- **Prices are not stationary.** A stock price wanders with no fixed level to return to.
+- **Returns roughly are.** Log returns $r_t = \ln P_t - \ln P_{t-1}$ fluctuate around a stable mean,
+  which is why models are fitted to returns, spreads and yield changes rather than to price levels.
+
+The **autocorrelation function** $\rho_k = \mathrm{Corr}(X_t, X_{t-k})$ is the first plot to make. The
+**partial autocorrelation** at lag $k$ is the correlation left after removing what lags 1 to $k-1$
+already explain. Together they suggest which model to fit.
+
+## AR, MA and ARMA
+
+**Autoregressive, AR(p):** today is a weighted sum of the last $p$ values plus new noise.
+
+$$
+X_t = c + \phi_1 X_{t-1} + \dots + \phi_p X_{t-p} + \varepsilon_t
+$$
+
+AR(1) is stationary only when $|\phi_1| < 1$. Its mean is $c/(1-\phi_1)$ and its autocorrelation
+decays geometrically, $\rho_k = \phi_1^k$: a shock fades but never vanishes at once. A mean-reverting
+spread or interest rate is AR(1) in discrete time; Vasicek is its continuous-time version.
+
+**Moving average, MA(q):** today is built from the last $q$ shocks.
+
+$$
+X_t = \mu + \varepsilon_t + \theta_1 \varepsilon_{t-1} + \dots + \theta_q \varepsilon_{t-q}
+$$
+
+An MA(q) has no memory beyond lag $q$: its autocorrelation is exactly zero after $q$.
+
+**ARMA(p, q)** combines both and describes many stationary series with few parameters.
+
+| Model | ACF | PACF |
+|---|---|---|
+| AR(p) | Decays gradually | Cuts off after lag $p$ |
+| MA(q) | Cuts off after lag $q$ | Decays gradually |
+| ARMA(p, q) | Decays | Decays |
+
+## Unit roots and ARIMA
+
+When $\phi_1 = 1$, AR(1) becomes a **random walk**, $X_t = X_{t-1} + \varepsilon_t$: shocks never fade
+and the variance grows with time. This is a **unit root**. Regressing one random walk on another gives
+high $R^2$ and significant t-statistics even when the two are unrelated (spurious regression), so the
+first question about any level series is whether it has a unit root.
+
+- **Test:** the augmented Dickey-Fuller test, null hypothesis "unit root".
+- **Fix:** difference the series. A series that is stationary after $d$ differences is integrated of
+  order $d$, and ARMA on the differences is **ARIMA(p, d, q)**.
+
+## Many series at once: VAR and cointegration
+
+A **vector autoregression** models several series together, each one regressed on the lags of all of
+them:
+
+$$
+\mathbf{X}_t = \mathbf{c} + A_1 \mathbf{X}_{t-1} + \dots + A_p \mathbf{X}_{t-p} + \boldsymbol{\varepsilon}_t
+$$
+
+It is the standard tool for macro data (GDP, inflation, rates), where every variable feeds the
+others. Careful with the name: in time series VAR means *vector autoregression*; in risk it means
+*Value at Risk*. MIT's course uses both.
+
+Two non-stationary series are **cointegrated** when some combination of them is stationary: each
+wanders, but they wander together. That stationary combination is the basis of pairs trading and of
+error-correction models, where deviations from the long-run relationship pull the series back.
+
+## Volatility: ARCH, GARCH and EWMA
+
+Returns themselves show little autocorrelation, but their **squares** do: large moves follow large
+moves. This volatility clustering is what the variance models capture.
+
+**GARCH(1, 1)** lets today's variance depend on yesterday's shock and yesterday's variance:
+
+$$
+\sigma_t^2 = \omega + \alpha\, \varepsilon_{t-1}^2 + \beta\, \sigma_{t-1}^2
+$$
+
+- $\alpha$ is the reaction to news, $\beta$ the persistence; $\alpha + \beta < 1$ for stationarity.
+- The long-run variance is $\omega / (1 - \alpha - \beta)$, and forecasts revert to it at rate
+  $\alpha + \beta$ per period.
+- **EWMA** (RiskMetrics) is the special case $\omega = 0$, $\alpha + \beta = 1$, typically
+  $\beta = 0.94$ for daily data: no long-run level, just a decaying average of squared returns.
+
+Fat tails come along for free: even with normal shocks, a GARCH process has fatter tails than a
+normal distribution because its variance keeps changing.
+
+<PySandbox title="Simulate GARCH(1,1) and see volatility cluster" code={`import numpy as np
+
+rng = np.random.default_rng(1)
+omega, alpha, beta = 2e-6, 0.08, 0.90       # daily parameters, alpha + beta = 0.98
+n = 2000
+var = np.empty(n); r = np.empty(n)
+var[0] = omega / (1 - alpha - beta)          # start at the long-run variance
+for t in range(n):
+    if t > 0:
+        var[t] = omega + alpha * r[t-1]**2 + beta * var[t-1]
+    r[t] = np.sqrt(var[t]) * rng.standard_normal()
+
+def acf(x, k):
+    x = x - x.mean()
+    return (x[:-k] @ x[k:]) / (x @ x)
+
+print("long-run daily vol:  %.2f%%" % (100 * np.sqrt(omega / (1 - alpha - beta))))
+print("ACF of returns,   lag 1: %+.3f" % acf(r, 1))
+print("ACF of r squared, lag 1: %+.3f" % acf(r**2, 1))
+kurt = ((r - r.mean())**4).mean() / r.var()**2
+print("kurtosis: %.2f (normal = 3)" % kurt)`} />
+
+The returns are almost uncorrelated, but their squares are clearly autocorrelated and the kurtosis is
+above 3: clustering and fat tails from one simple recursion.
+
+## MIT lectures
+
+Four of MIT's lectures are about time series. Lecture 8 covers stationarity, the Wold decomposition
+and ARMA; Lecture 11 moves to multivariate models (vector autoregressions); Lecture 12 covers
+cointegration and state-space models with the Kalman filter; Lecture 9 is volatility modeling, from
+historical estimators to GARCH. The 2024 run teaches the same material in lectures 12 and 19, with a
+case study estimating the historical volatility of the S&P 500. The case studies apply all of it to
+real data: 10-year Treasury yields, exchange-rate volatility and a macroeconomic VAR.
+
+<MitLectures lectures={['s8', 's11', 's12', 's9', 'f12', 'f19']} more={['s-ps4', 's-ps5', 's-ps6', 's-cs3', 's-cs4', 's-cs5']} />
+
+## Check your understanding
+
+<Quiz questions={[
+  {
+    q: 'An AR(1) model has φ = 0.6. What is the autocorrelation at lag 3?',
+    options: ['0.6', '0.36', '0.216', '1.8'],
+    answer: 2,
+    explain: 'For AR(1), ρ_k = φ^k, so ρ_3 = 0.6³ = 0.216. The memory decays geometrically.',
+  },
+  {
+    q: 'The sample ACF cuts off sharply after lag 2 while the PACF decays slowly. Which model fits?',
+    options: ['AR(2)', 'MA(2)', 'Random walk', 'GARCH(1,1)'],
+    answer: 1,
+    explain: 'An MA(q) has zero autocorrelation beyond lag q, so a sharp ACF cutoff at 2 points to MA(2). An AR(2) would show the cutoff in the PACF instead.',
+  },
+  {
+    q: 'Why regress returns or differences rather than two price levels on each other?',
+    options: [
+      'Prices are too large numbers',
+      'Two unrelated random walks can show a high R² and significant slope (spurious regression)',
+      'Returns are always normally distributed',
+      'Differencing removes volatility clustering',
+    ],
+    answer: 1,
+    explain: 'Price levels typically have unit roots. Regressing one non-stationary series on another produces spurious significance unless the two are cointegrated.',
+  },
+  {
+    q: 'A GARCH(1,1) has ω = 0.000002, α = 0.08, β = 0.90. What is the long-run daily volatility?',
+    options: ['0.1%', '1%', '2%', '10%'],
+    answer: 1,
+    explain: 'Long-run variance = ω / (1 − α − β) = 0.000002 / 0.02 = 0.0001, so volatility = √0.0001 = 1% per day.',
+  },
+  {
+    q: 'In MIT\'s Lecture 11, "VAR" stands for…',
+    options: ['Value at Risk', 'Vector autoregression', 'Variance ratio', 'Volatility-adjusted return'],
+    answer: 1,
+    explain: 'In time series, VAR is a vector autoregression: several series each regressed on the lags of all of them. Value at Risk (Lecture 7) shares the abbreviation.',
+  },
+]} />

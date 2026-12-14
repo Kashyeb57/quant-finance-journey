@@ -53,6 +53,35 @@ Once you know your footing, there are three good ways in:
 2. **Explore by subject** — go to the [Tutorial hub](/tutorial), pick a field, pick a topic.
 3. **Already comfortable with the maths? Play with ideas immediately** — jump straight to [Stochastic Calculus](/docs/Mathematics/stochastic-calculus), [Distributions](/docs/Probability/distributions), or [Derivatives](/docs/Finance/derivatives). All three have live interactive labs: simulate Brownian motion, bend the bell curve, price options with sliders.
 
+## Master's options
+
+This site is also my preparation for a master's in quantitative finance. The programs I'm aiming
+for, in order:
+
+### Option 1: WorldQuant University, MSc in Financial Engineering
+
+[WorldQuant University's MScFE](https://www.wqu.edu/mscfe) is a two-year, fully online master's,
+free of tuition and accredited by the Distance Education Accrediting Commission (DEAC). It runs as
+nine seven-week courses taken one at a time, then a capstone project. Each course lines up with a
+part of this site I'm already building:
+
+| WQU course | Where I'm preparing for it here |
+|---|---|
+| 1. Financial Markets | [Forwards & Futures](/docs/Forwards-and-Futures), [Derivatives](/docs/Finance/derivatives), [Fixed Income](/docs/Finance/fixed-income) |
+| 2. Financial Data | [Python](/docs/Programming/Python), [Descriptive Statistics](/docs/Statistics/descriptive-statistics), [Linear Algebra](/docs/Mathematics/linear-algebra) |
+| 3. Financial Econometrics | [Regression Analysis](/docs/Statistics/regression-analysis), [Time Series](/docs/Statistics/time-series), [Bayesian Inference](/docs/Statistics/bayesian-inference) |
+| 4. Derivative Pricing | [Stochastic Calculus](/docs/Mathematics/stochastic-calculus), [Black-Scholes in the bootcamp](/docs/Finance/Quant_Finance_Bootcamp/Quant_Modeling_Stochastic_Processes/black-scholes-theory) |
+| 5. Stochastic Modeling | [Stochastic Processes](/docs/Probability/stochastic-processes), [Interest rate models](/docs/Finance/Quant_Finance_Bootcamp/Stochastic_Interest_Rate_Modeling) |
+| 6. Machine Learning in Finance | [Machine Learning](/docs/Machine_Learning/overview), [ML for Finance](/docs/Machine_Learning/ml-for-finance) |
+| 7. Deep Learning for Finance | [Deep Learning](/docs/Machine_Learning/deep-learning) |
+| 8. Portfolio Management | [CAPM](/docs/Finance/capm), [Portfolio measurement in the bootcamp](/docs/Finance/Quant_Finance_Bootcamp/Quant_Investing_Portfolio_Management/returns-volatility-correlation) |
+| 9. Risk Management | [Value at Risk](/docs/Finance/Quant_Finance_Bootcamp/Value_at_Risk), [Valuation & Risk](/docs/Finance/valuation-and-risk) |
+
+The admission test asks for 75% on quantitative material, which the Mathematics, Probability and
+Statistics sections here are built to cover. MIT's free course
+[Topics in Mathematics with Applications in Finance](/docs/Finance/mit-quant-finance-course) covers
+much of the same ground and is folded into those pages.
+
 ## My current focus
 
 Right now I'm working through stochastic calculus and derivatives pricing, with Bayesian inference next in line — updating the notes and building the interactive labs as I go. If a page says *notes coming soon*, that's where I haven't caught up to my own roadmap yet.

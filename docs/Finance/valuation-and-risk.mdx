@@ -25,6 +25,52 @@ capital — which is what this page will cover.
 
 :::
 
+## MIT lectures
+
+MIT's course covers one risk that the bootcamp does not: **counterparty credit risk**, the risk that
+the other side of a derivative defaults while it owes you money.
+
+### Exposure
+
+If a trade with counterparty $C$ has value $V_t$ to you, your loss if $C$ defaults at time $t$ is
+the positive part, since a trade you owe on is still owed to the defaulted estate:
+
+$$
+E_t = \max(V_t, 0)
+$$
+
+Because $V_t$ is random, exposure is described by a profile over the life of the trade:
+
+- **Expected exposure (EE):** $\mathbb{E}[E_t]$ at each future date.
+- **Potential future exposure (PFE):** a high quantile of $E_t$, such as 95%, used for credit limits.
+
+For a swap the profile is hump-shaped: uncertainty about rates grows with time, but the number of
+remaining payments shrinks.
+
+### CVA: the price of counterparty risk
+
+The **credit valuation adjustment** is the expected loss from counterparty default, and it is
+subtracted from the risk-free value of the trade:
+
+$$
+\text{CVA} \approx (1 - R) \sum_i \text{EE}(t_i)\, D(t_i)\, \text{PD}(t_{i-1}, t_i)
+$$
+
+where $R$ is the recovery rate, $D$ the discount factor and $\text{PD}(t_{i-1}, t_i)$ the probability
+that the counterparty defaults in that period, usually implied from its CDS spread.
+
+Exposure is reduced by **netting** (trades under one agreement offset each other on default) and by
+**collateral** (margin posted as the value moves). **Wrong-way risk** is the dangerous case where
+exposure rises exactly when the counterparty becomes more likely to default, such as buying
+protection on a bank from a closely related bank.
+
+The 2024 run adds **counterparty risk optimization**: choosing how to structure, net and
+collateralise a book of trades to reduce exposure and the capital held against it.
+
+<MitLectures lectures={['s26', 'f10']} />
+
+## Still to come
+
 <ComingSoon
   eta="On the roadmap"
   covers={[

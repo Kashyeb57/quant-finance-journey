@@ -24,6 +24,57 @@ convexity and credit.
 
 :::
 
+## MIT lectures
+
+MIT's course covers three pieces of fixed income: the arithmetic of bonds, the linear rate products
+that the yield curve is built from, and a model for how the whole curve moves.
+
+### Bond arithmetic
+
+A bond paying coupon $c$ at times $t_1, \dots, t_n$ and face value $F$ at maturity $T$ is worth the
+sum of its cash flows times their discount factors:
+
+$$
+P = \sum_{i=1}^{n} c\, D(t_i) + F\, D(T), \qquad D(t) = e^{-r(t)\,t}
+$$
+
+The **yield to maturity** is the single rate $y$ that reproduces the price when used for every
+cash flow. Price and yield move in opposite directions, and the curve between them is convex: a fall
+in yield raises the price by more than the same rise in yield lowers it.
+
+### Linear rate products
+
+Forward rate agreements, interest rate swaps and the forward rates behind them are **linear** in
+discount factors: their values are weighted sums of $D(t)$. That is why a desk can build its discount
+curve from them by bootstrapping, one maturity at a time, before any model is involved. The bootcamp
+covers [spot and forward rates](/docs/Finance/Quant_Finance_Bootcamp/Swaps/spot-rate-forward-rate)
+and [swap valuation](/docs/Finance/Quant_Finance_Bootcamp/Swaps/valuation-of-irs) in detail.
+
+### The HJM framework
+
+Short-rate models such as [Vasicek and CIR](/docs/Finance/Quant_Finance_Bootcamp/Stochastic_Interest_Rate_Modeling)
+model one number, $r_t$, and derive the curve from it. **Heath-Jarrow-Morton** models the whole
+curve of instantaneous forward rates $f(t, T)$ directly:
+
+$$
+df(t, T) = \alpha(t, T)\, dt + \sigma(t, T)\, dW_t
+$$
+
+Its key result is that the drift is not free. Under the risk-neutral measure, no arbitrage forces
+
+$$
+\alpha(t, T) = \sigma(t, T) \int_t^T \sigma(t, u)\, du
+$$
+
+so choosing the volatility structure $\sigma(t, T)$ determines the model. Constant $\sigma$ gives
+Ho-Lee; $\sigma e^{-\kappa (T-t)}$ gives Hull-White. The same machinery applies to credit by
+modelling a forward curve of default intensities instead of interest rates, which is how the lecture
+extends it.
+
+<MitLectures lectures={['s24', 'f1c', 'f7']} />
+
+## Still to come
+
 <ComingSoon
   eta="On the roadmap"
   covers={[

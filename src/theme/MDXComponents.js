@@ -22,6 +22,7 @@ import ChiSquareDistLab from '@site/src/components/Interactive/ChiSquareDistLab'
 import FDistLab from '@site/src/components/Interactive/FDistLab';
 import AnovaVarianceLab from '@site/src/components/Interactive/AnovaVarianceLab';
 import CalcPlot from '@site/src/components/CalcPlot';
+import MitLectures from '@site/src/components/MitLectures';
 
 // Every component listed here can be used in any .mdx file without an import.
 export default {
@@ -35,6 +36,7 @@ export default {
   CompoundInterestLab,
   BayesianUpdaterLab,
   ComingSoon,
+  MitLectures,
   PySandbox,
   Notebook,
   Surface3D,

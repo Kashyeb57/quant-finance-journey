@@ -1,0 +1,44 @@
+.now {
+  margin: 0.6rem 0 0;
+  font-size: 0.88rem;
+}
+
+.course,
+.tag {
+  color: var(--ifm-color-emphasis-600);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  flex: 0 0 2.6rem;
+}
+
+.files {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin-left: 0.6rem;
+}
+
+.more {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 10px;
+  font-size: 0.88rem;
+}
+
+.more h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+}
+
+.more ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.more li {
+  margin: 0.25rem 0;
+}

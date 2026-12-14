@@ -58,6 +58,12 @@ Try these experiments:
 2. Double **σ** — the option gets more valuable even though the spot never moved. Options are long volatility.
 3. Set the spot deep in-the-money and check **Delta**. A call's delta approaches **+1**: it starts behaving like the stock itself. A put's approaches **−1**: it behaves like a short position in the stock.
 
+## MIT lectures
+
+Lecture 19 derives Black-Scholes twice: once from the hedging argument and its PDE, once as a discounted expectation under the risk-neutral measure. Lecture 20 shows the duality between option prices and probabilities: the second derivative of call prices with respect to strike is the risk-neutral density. Lecture 25 goes further with Ross's recovery theorem, which tries to recover real-world probabilities from option prices. The 2024 run repeats Black-Scholes in lecture 21, and guest lecture 20 comes from the team that built the first CFTC-regulated exchange for event contracts, which pay a fixed amount if an event happens: binary options on the news.
+
+<MitLectures lectures={['s19', 's20', 's25', 'f21', 'f20']} />
+
 ## 3. Check your understanding
 
 <Quiz questions={[

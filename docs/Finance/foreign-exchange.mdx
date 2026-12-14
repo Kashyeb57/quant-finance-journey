@@ -23,6 +23,37 @@ rates and parity conditions.
 
 :::
 
+## MIT lectures
+
+### Quantos
+
+A **quanto** pays the return of a foreign asset in your own currency at a fixed exchange rate: a US
+investor gets the Nikkei's percentage move paid in dollars, with no yen risk. The catch is that the
+asset and the exchange rate are correlated, and the hedge must account for it. Under the domestic
+risk-neutral measure the foreign asset's drift picks up a correction:
+
+$$
+\frac{dS_t}{S_t} = \left(r_f - \rho\, \sigma_S\, \sigma_X\right) dt + \sigma_S\, dW_t
+$$
+
+where $r_f$ is the foreign interest rate, $\sigma_S$ the asset's volatility, $\sigma_X$ the exchange
+rate's volatility and $\rho$ their correlation. Positive correlation lowers the quanto forward.
+
+### Quanto credit hedging
+
+The same effect appears in credit. When a country defaults, its currency usually devalues sharply,
+so a credit default swap on that country is worth less if it pays out in the local currency than in
+dollars. The gap between CDS spreads quoted in different currencies is the market's estimate of the
+devaluation at default, and hedging one with the other leaves an FX exposure that Lecture 23 shows
+how to manage.
+
+The course's case studies also include two FX applications: regressions that detect regimes in
+exchange rates, and volatility models fitted to exchange-rate returns.
+
+<MitLectures lectures={['s23']} more={['s-cs2', 's-cs4']} />
+
+## Still to come
+
 <ComingSoon
   eta="On the roadmap"
   covers={[

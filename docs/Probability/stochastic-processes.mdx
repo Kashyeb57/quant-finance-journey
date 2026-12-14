@@ -1,25 +1,169 @@
 ---
 sidebar_position: 6
 title: Stochastic Processes & Brownian Motion
-description: Markov chains, random walks, and Brownian motion. Notes in progress.
-sidebar_class_name: soon
+description: Random walks, Markov chains, martingales, the Poisson process and Brownian motion, the building blocks of every pricing model, with MIT's stochastic-process lectures and problem sets.
 ---
 
 # Stochastic Processes & Brownian Motion
 
-Markov chains, random walks, and Brownian motion.
+A **stochastic process** is a random quantity that unfolds over time: $\{X_t\}$, one random variable
+for every time $t$. A stock price, an interest rate and a trader's running P&L are all stochastic
+processes. This page builds the four that pricing theory rests on, from the discrete random walk to
+continuous Brownian motion; [Stochastic Calculus](/docs/Mathematics/stochastic-calculus) then shows
+how to do calculus with them.
 
-<ComingSoon
-  eta="On the roadmap"
-  covers={[
-    'Markov chains and transition matrices',
-    'Random walks',
-    'Brownian motion and its properties',
-    'Poisson processes',
-    'Martingales and their role in pricing',
-  ]}
-  meanwhile={[
-    { label: 'Stochastic Calculus (live GBM simulator)', to: '/docs/Mathematics/stochastic-calculus' },
-    { label: 'Distributions', to: '/docs/Probability/distributions' },
-  ]}
-/>
+## The simple random walk
+
+Start at 0 and each step move up or down by 1 with probability $\tfrac12$:
+
+$$
+S_n = Y_1 + Y_2 + \dots + Y_n, \qquad Y_i = \pm 1 \text{ independently}
+$$
+
+- $\mathbb{E}[S_n] = 0$ and $\mathrm{Var}(S_n) = n$, so the typical distance from the start after $n$
+  steps is $\sqrt{n}$, not $n$. That square root is the same one that scales volatility with
+  $\sqrt{T}$.
+- By the central limit theorem, $S_n / \sqrt{n}$ is approximately standard normal for large $n$.
+- **Gambler's ruin:** starting at $a$ with absorbing barriers at $0$ and $N$, a fair walk reaches $N$
+  before $0$ with probability $a/N$. With a bias it changes sharply, which is why a small edge
+  matters so much over many bets.
+
+## Markov chains
+
+A process is **Markov** when the future depends on the past only through the present:
+
+$$
+P(X_{n+1} = j \mid X_n = i, X_{n-1}, \dots, X_0) = P(X_{n+1} = j \mid X_n = i) = p_{ij}
+$$
+
+The probabilities $p_{ij}$ form a **transition matrix** $P$ whose rows sum to 1, and the distribution
+after $n$ steps is the starting distribution times $P^n$. A **stationary distribution** $\pi$ solves
+$\pi P = \pi$; it is a left eigenvector of $P$ with eigenvalue 1, which is where linear algebra and
+probability meet. Credit rating migration matrices (AAA to AA, AA to default) are Markov chains used
+this way.
+
+## Martingales: the mathematics of a fair game
+
+A process is a **martingale** when its expected future value, given everything known now, is its
+current value:
+
+$$
+\mathbb{E}[X_{t+s} \mid \mathcal{F}_t] = X_t
+$$
+
+The symmetric random walk is a martingale; a biased one is not. The idea is central to pricing:
+under the risk-neutral measure, every **discounted** asset price is a martingale. That single
+statement is what makes "price = discounted expected payoff" work, and it is where the
+[Black-Scholes](/docs/Finance/derivatives) formula comes from.
+
+The **optional stopping theorem** says you cannot beat a martingale with a stopping rule (under mild
+conditions): the expected value when you stop equals the value when you started. It is the
+mathematical reason "stop when I'm ahead" strategies cannot create an edge from a fair game.
+
+## The Poisson process: counting jumps
+
+$N_t$ counts events (defaults, trades, large price jumps) that arrive at a constant rate $\lambda$:
+
+- $N_t \sim \text{Poisson}(\lambda t)$, so $P(N_t = k) = e^{-\lambda t} (\lambda t)^k / k!$;
+- counts over disjoint intervals are independent;
+- the waiting times between events are exponential with mean $1/\lambda$.
+
+In credit, the default of a firm is modelled as the first jump of a Poisson process with intensity
+$\lambda$ (the hazard rate), so the survival probability to $T$ is $e^{-\lambda T}$.
+
+## Brownian motion
+
+Shrink the random walk's steps in time and size together, steps of $\pm\sqrt{\Delta t}$ every
+$\Delta t$, and the limit as $\Delta t \to 0$ is **standard Brownian motion** $B_t$ (the Wiener
+process):
+
+1. $B_0 = 0$;
+2. increments over disjoint intervals are independent;
+3. $B_t - B_s \sim N(0,\, t - s)$;
+4. paths are continuous.
+
+Its paths are continuous but nowhere differentiable, and their **quadratic variation** over $[0, T]$
+is exactly $T$: summing squared increments over finer and finer grids gives $\sum (\Delta B)^2 \to T$.
+That is the fact behind $(dB)^2 = dt$ and the extra term in Itô's lemma.
+
+Useful properties, all covered in MIT's 2024 extra slides:
+
+- **Reflection principle:** $P(\max_{s \le t} B_s \ge a) = 2\,P(B_t \ge a)$, which prices barrier
+  options.
+- **Hitting time** of level $a$ has density $\frac{a}{\sqrt{2\pi t^3}} e^{-a^2/2t}$: finite with
+  probability 1, but with infinite mean.
+- **Geometric Brownian motion**, $S_t = S_0 \exp\!\big((\mu - \tfrac12\sigma^2)t + \sigma B_t\big)$, is
+  the stock-price model in Black-Scholes: always positive, lognormal at each time.
+
+<PySandbox title="From random walk to Brownian motion" code={`import numpy as np
+
+rng = np.random.default_rng(0)
+T, paths = 1.0, 20000
+for n in [10, 100, 1000]:
+    dt = T / n
+    steps = rng.choice([-1.0, 1.0], size=(paths, n)) * np.sqrt(dt)
+    B_T = steps.sum(axis=1)
+    qv = (steps**2).sum(axis=1)[0]
+    print(f"n={n:5d}: mean {B_T.mean():+.3f}, var {B_T.var():.3f}, "
+          f"P(B_T > 1) {np.mean(B_T > 1):.3f}, quadratic variation {qv:.3f}")
+
+print("Normal limit: mean 0, var 1, P(Z > 1) = 0.159, quadratic variation = T = 1")`} />
+
+As the steps shrink, the walk's distribution at time 1 converges to $N(0, 1)$, and the sum of
+squared steps equals $T$ on every single path, which is quadratic variation in action.
+
+## MIT lectures
+
+Lecture 5 introduces stochastic processes through the random walk, Markov chains and martingales,
+including the optional stopping theorem; Lecture 17 continues to Brownian motion and its
+properties. In the 2024 run this material spans lectures 5, 6 and 14, plus eight short slide decks on
+Brownian motion topics: reflected and maximum Brownian motion, hitting times, gambler's ruin,
+quadratic variation and the random-walk limit. Problem sets: 2013 #2, and 2024 #2 (biased random
+walk, lognormal distribution) and #3 (Stein's lemma, asset-price processes).
+
+<MitLectures lectures={['s5', 's17', 'f5', 'f6', 'f14']} more={['s-ps2', 'f-ps2', 'f-ps3', 'f-bm']} />
+
+## Check your understanding
+
+<Quiz questions={[
+  {
+    q: 'A symmetric random walk takes 400 steps of ±1. What is the standard deviation of its final position?',
+    options: ['400', '200', '20', '1'],
+    answer: 2,
+    explain: 'Var(S_n) = n = 400, so the standard deviation is √400 = 20. Distance grows like √n, not n.',
+  },
+  {
+    q: 'A fair random walk starts at 30 with absorbing barriers at 0 and 100. Probability it reaches 100 first?',
+    options: ['0.3', '0.5', '0.7', '1.0'],
+    answer: 0,
+    explain: 'For a fair walk, P(hit N before 0 | start at a) = a/N = 30/100 = 0.3.',
+  },
+  {
+    q: 'Which statement about Brownian motion is true?',
+    options: [
+      'Its paths are smooth and differentiable',
+      'B_t − B_s is normal with variance t − s and independent of the past',
+      'Its quadratic variation over [0, T] is 0',
+      'It is always positive',
+    ],
+    answer: 1,
+    explain: 'Independent, normal increments with variance equal to elapsed time define Brownian motion. Paths are continuous but nowhere differentiable, and the quadratic variation is T.',
+  },
+  {
+    q: 'Defaults arrive as a Poisson process with hazard rate λ = 2% per year. Probability of surviving 5 years?',
+    options: ['0.90', '0.905', '0.95', '0.98'],
+    answer: 1,
+    explain: 'Survival = e^{−λT} = e^{−0.1} ≈ 0.905.',
+  },
+  {
+    q: 'Why do martingales matter for derivative pricing?',
+    options: [
+      'Stock prices are martingales under the real-world measure',
+      'Under the risk-neutral measure, discounted asset prices are martingales, so price = discounted expected payoff',
+      'They guarantee positive returns',
+      'They remove the need for a discount rate',
+    ],
+    answer: 1,
+    explain: 'No-arbitrage pricing says discounted prices are martingales under the risk-neutral measure; that is what turns pricing into an expectation.',
+  },
+]} />

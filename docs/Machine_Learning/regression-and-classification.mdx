@@ -192,6 +192,12 @@ print("Gaussian Naive Bayes CV accuracy:", round(cross_val_score(GaussianNB(), X
 
 Start with a **regularized linear/logistic model** as your baseline — it's fast, honest, and hard to overfit. Only escalate to trees or boosting ([Trees, Ensembles & SVM](/docs/Machine_Learning/ensembles-and-svm)) if the extra complexity actually earns its keep on a **properly held-out** test set. And always judge classifiers with the right metrics — accuracy alone lies on imbalanced data — see [Model Evaluation](/docs/Machine_Learning/model-evaluation).
 
+## MIT lectures
+
+Lecture 10, Regularized Pricing and Risk Models, uses the L2 penalty from section 3 on a pricing problem. Building a smooth curve, such as a yield curve, from a handful of noisy market quotes is ill-posed: many curves fit. A penalty on roughness (Tikhonov regularisation) picks a stable one.
+
+<MitLectures lectures={['s10']} />
+
 ## Check your understanding
 
 <Quiz questions={[
