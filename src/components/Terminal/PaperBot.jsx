@@ -305,7 +305,7 @@ export default function PaperBot() {
       )}
 
       <div className={styles.pfFoot}>
-        Paper money only. Rule: SATS flip on 3-minute bars kept by a SuperSmoother turn; exit at a 1 ATR stop, when SATS
+        Paper money only. Rule: SATS flip on 3-minute bars kept by a SuperSmoother turn; exit when a 3-minute candle closes past the 1 ATR stop (a wick does not count), when SATS
         flips against the trade (grey FLAT or opposite triangle), after 30 minutes, or by 2:55 PM CT (options by 2:20 PM CT). The research found no proven edge for it, so this is a
         live test, not a money maker. Each sleeve starts off; switching one off stops new trades only.
         {d.seen_at && <> · report {clock(d.seen_at)}</>}
