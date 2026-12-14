@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleBot } from '../market/src/bot.mjs';
+import { contract } from '../src/components/Terminal/occ.mjs';
 
 let DatabaseSync;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch (_) { /* Node 20 CI skips these cases. */ }
@@ -12,6 +13,7 @@ function statement(sql, args = []) {
   return {
     bind: (...values) => statement(sql, values),
     first: async () => db.prepare(sql).get(...args) || null,
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
     run: async () => db.prepare(sql).run(...args),
   };
 }
@@ -53,4 +55,22 @@ t('the report needs the bot token, must be a JSON object and stays under 64 KB',
   assert.ok(got.seen_at);
   assert.equal((await call({ ...e, BOT_REPORT_TOKEN: '' }, '/_m/bot/report', { method: 'POST', body: '{}',
     headers: { Authorization: 'Bearer ' } })).status, 401, 'no token configured = nobody can publish');
+});
+
+t('every closed trade the bot reports is kept, once, newest first', async () => {
+  db = new DatabaseSync(':memory:');
+  const e = env();
+  const post = (trades) => call(e, '/_m/bot/report', { method: 'POST', body: JSON.stringify({ v: 1, trades }),
+    headers: { Authorization: 'Bearer fixture-bot-token' } });
+  const a = { asset: 'SPY', open: '2026-12-14T14:40:00Z', close: '2026-12-14T15:05:00Z', pnl: 12 };
+  const b = { asset: 'MU261214P00755000', open: '2026-12-14T15:10:00Z', close: '2026-12-14T15:30:00Z', pnl: -40 };
+  await post([a]);
+  await post([b, a, { asset: 'bad' }]);                                  // a again (the report repeats the newest 60)
+  assert.deepEqual((await call(e, '/_m/bot/trades')).data.trades, [b, a]);
+});
+
+test('option symbols read as words; stock symbols are not options', () => {
+  assert.deepEqual(contract('SPY261214P00706000'), { sym: 'SPY', call: false, strike: 706, label: 'SPY 706 Put · Dec 14' });
+  assert.equal(contract('MU261218C00752500').label, 'MU 752.5 Call · Dec 18');
+  assert.equal(contract('SPY'), null);
 });

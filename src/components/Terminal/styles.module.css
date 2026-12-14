@@ -953,6 +953,7 @@
 .pfStatSub { font-size: 0.8rem; font-weight: 600; }
 
 .pfTableWrap { overflow-x: auto; }
+.botAll { max-height: 26rem; overflow-y: auto; }
 .pfTable {
   display: table; /* Infima makes tables display:block, which ignores width: 100% */
   width: 100%;

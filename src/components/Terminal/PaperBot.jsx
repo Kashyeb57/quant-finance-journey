@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { fmtPrice, fmtSignedMoney, fmtClockCT, fmtDateCT } from '../../lib/format';
-import { getBot, setBotControl } from '../../lib/bot';
+import { getBot, getBotTrades, setBotControl } from '../../lib/bot';
 import usePolling from '../../lib/usePolling';
 import { gammaLevel } from './gamma.mjs';
+import { contract } from './occ.mjs';
 import { PortfolioSkeletonBody } from './Skeletons';
 import styles from './styles.module.css';
 
@@ -23,6 +24,9 @@ const SLEEVE_NAME = Object.fromEntries(SLEEVES.map((s) => [s.id, s.name]));
 const money = (v) => (v == null || Number.isNaN(v) ? '—' : `$${fmtPrice(v)}`);
 const dir = (v) => (v == null ? '' : v >= 0 ? styles.up : styles.down);
 const side = (s) => (s > 0 ? 'Long' : 'Short');
+// Options follow the chart signal: a call is the Long trade, a put the Short one (both are bought).
+const sideOf = (t) => { const c = contract(t.asset); return c ? side(c.call ? 1 : -1) : side(t.side); };
+const name = (asset) => contract(asset)?.label || asset;
 const clock = (iso) => (iso ? fmtClockCT(iso, { withSeconds: false }) : '—');
 
 function Gamma({ sym, musd, at }) {
@@ -36,6 +40,7 @@ export default function PaperBot() {
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [all, setAll] = useState(null);
 
   const load = async (signal) => {
     const d = await getBot({ signal });
@@ -67,6 +72,15 @@ export default function PaperBot() {
 
   const d = state.status === 'ok' ? state.data : null;
   const r = d && d.report;
+  // The full trade list (/_m/bot/trades) reloads only when a new trade closes; the report alone has the newest 60.
+  const newest = r && r.trades && r.trades[0] ? `${r.trades[0].asset}|${r.trades[0].close}` : '';
+  useEffect(() => {
+    if (!newest) return undefined;
+    const ac = new AbortController();
+    getBotTrades({ signal: ac.signal }).then((x) => setAll(x.trades)).catch(() => {});
+    return () => ac.abort();
+  }, [newest]);
+  const closed = all || (r && r.trades) || [];
   const ageS = d && d.seen_at ? (Date.now() - Date.parse(d.seen_at)) / 1000 : Infinity;
   const online = ageS < 180;
   const badge = !r ? 'Not running yet' : !online ? `Offline · last seen ${fmtDateCT(d.seen_at, { withTime: true })}`
@@ -169,8 +183,8 @@ export default function PaperBot() {
                 return (
                   <tr key={t.key}>
                     <td>{SLEEVE_NAME[sleeve]}</td>
-                    <td className={styles.pfSym}>{t.asset}</td>
-                    <td>{side(t.side)}</td>
+                    <td className={styles.pfSym}>{name(t.asset)}</td>
+                    <td>{sideOf(t)}</td>
                     <td className={styles.pfNum}>{t.qty}</td>
                     <td className={styles.pfNum}>{p ? money(p.avg) : 'filling'}</td>
                     <td className={styles.pfNum}>{p ? money(p.price) : '—'}</td>
@@ -186,20 +200,22 @@ export default function PaperBot() {
         </div>
       )}
 
-      {r && r.trades && r.trades.length > 0 && (
-        <div className={styles.pfTableWrap}>
+      {closed.length > 0 && (
+        <div className={`${styles.pfTableWrap} ${styles.botAll}`}>
           <table className={styles.pfTable}>
             <thead>
-              <tr><th>Closed</th><th>Sleeve</th><th>Asset</th><th>Side</th><th className={styles.pfNum}>Qty</th>
-                <th className={styles.pfNum}>Entry</th><th className={styles.pfNum}>Exit</th><th className={styles.pfNum}>P/L</th></tr>
+              <tr><th>All trades ({closed.length})</th><th>Closed</th><th>Sleeve</th><th>Asset</th><th>Side</th>
+                <th className={styles.pfNum}>Qty</th><th className={styles.pfNum}>Entry</th><th className={styles.pfNum}>Exit</th>
+                <th className={styles.pfNum}>P/L</th></tr>
             </thead>
             <tbody>
-              {r.trades.slice(0, 20).map((t) => (
-                <tr key={`${t.asset}-${t.close}`}>
-                  <td>{fmtDateCT(t.close, { withTime: true })}</td>
+              {closed.map((t) => (
+                <tr key={`${t.asset}-${t.open}`}>
+                  <td>{fmtDateCT(t.open, { withTime: true })}</td>
+                  <td>{clock(t.close)}</td>
                   <td>{SLEEVE_NAME[t.sleeve] || t.sleeve}</td>
-                  <td className={styles.pfSym}>{t.asset}</td>
-                  <td>{side(t.side)}</td>
+                  <td className={styles.pfSym}>{name(t.asset)}</td>
+                  <td>{sideOf(t)}</td>
                   <td className={styles.pfNum}>{t.qty}</td>
                   <td className={styles.pfNum}>{money(t.entry)}</td>
                   <td className={styles.pfNum}>{money(t.exit)}</td>
