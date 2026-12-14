@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { fmtPrice, fmtSignedMoney, fmtClockCT, fmtDateCT } from '../../lib/format';
 import { getBot, getBotTrades, setBotControl } from '../../lib/bot';
 import usePolling from '../../lib/usePolling';
@@ -62,6 +62,59 @@ function Trades({ title, list }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+// Under the charts in full screen only: the bot's open OPTION trades (stock left out on purpose), with a show/hide
+// button. It fetches only while its chart deck is the full-screen element and the list is shown.
+export function FsOptions() {
+  const ref = useRef(null);
+  const [fs, setFs] = useState(false);
+  const [show, setShow] = useState(true);
+  const [r, setR] = useState(null);
+  useEffect(() => {
+    const on = () => setFs(!!(document.fullscreenElement && ref.current && document.fullscreenElement.contains(ref.current)));
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  usePolling(async ({ signal, cancelled }) => {
+    const d = await getBot({ signal });
+    if (!cancelled()) setR(d.report);
+  }, POLL_MS, [], { enabled: fs && show });
+  const pos = Object.fromEntries(((r && r.positions) || []).map((p) => [p.asset, p]));
+  const open = ((r && r.open) || []).filter((t) => !t.key.startsWith('stock:'));
+  return (
+    <div ref={ref} className={styles.fsBot}>
+      <button type="button" className={styles.botBtn} onClick={() => setShow((v) => !v)} aria-expanded={show}>
+        {show ? 'Hide' : 'Show'} bot option positions{r && show ? ` (${open.length})` : ''}
+      </button>
+      {show && open.length === 0 && <span className={styles.pfSub}>{r ? 'No open option trades.' : 'Loading…'}</span>}
+      {show && open.length > 0 && (
+        <table className={styles.pfTable}>
+          <thead>
+            <tr><th>Option</th><th>Side</th><th className={styles.pfNum}>Qty</th><th className={styles.pfNum}>Entry</th>
+              <th className={styles.pfNum}>Last</th><th className={styles.pfNum}>P/L</th><th className={styles.pfNum}>Stop</th><th>Exits by</th></tr>
+          </thead>
+          <tbody>
+            {open.map((t) => {
+              const p = pos[t.asset];
+              return (
+                <tr key={t.key}>
+                  <td className={styles.pfSym}>{name(t.asset)}</td>
+                  <td>Buy</td>
+                  <td className={styles.pfNum}>{t.qty}</td>
+                  <td className={styles.pfNum}>{p ? money(p.avg) : 'filling'}</td>
+                  <td className={styles.pfNum}>{p ? money(p.price) : '—'}</td>
+                  <td className={`${styles.pfNum} ${dir(p && p.upl)}`}>{p ? fmtSignedMoney(p.upl) : '—'}</td>
+                  <td className={styles.pfNum}>{t.key.split(':')[1]} {fmtPrice(t.stop)}</td>
+                  <td>{clock(t.due)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

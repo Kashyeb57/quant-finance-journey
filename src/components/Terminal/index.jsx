@@ -193,6 +193,9 @@ export default function Terminal() {
                       }}
                     </BrowserOnly>
                     {live && <div className={styles.fsChain}><LiveChainStrip snap={live} /></div>}
+                    <div className={styles.fsChain}>
+                      <BrowserOnly>{() => { const { FsOptions } = require('./PaperBot'); return <FsOptions />; }}</BrowserOnly>
+                    </div>
                   </div>
                   <button type="button" className={styles.rail} onClick={toggleChart} aria-label="Expand chart">
                     <span className={styles.railChevron} aria-hidden="true">›</span>

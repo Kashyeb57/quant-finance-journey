@@ -954,6 +954,7 @@
 
 .pfTableWrap { overflow-x: auto; }
 .botAll { max-height: 26rem; overflow-y: auto; }
+.fsBot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; padding: 0.35rem 0.75rem; }
 .pfTable {
   display: table; /* Infima makes tables display:block, which ignores width: 100% */
   width: 100%;
