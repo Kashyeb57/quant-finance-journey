@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+// Every caller polls market data, so the market clock (and its NYSE holiday table) decides the pace.
+import { pacer } from '../components/Terminal/marketData';
 
 /**
  * Poll something on an interval, correctly.
@@ -8,9 +10,12 @@ import { useEffect, useRef } from 'react';
  * paused on a hidden tab, some did not; none aborted the in-flight request).
  * This is that loop, written once:
  *
- *   - runs immediately, then every `intervalMs`,
- *   - skips ticks while the tab is hidden and fires once when it comes back,
- *     so a backgrounded terminal stops burning the Worker's rate limit,
+ *   - runs immediately, then every `intervalMs` from 8:20 AM to the close (CT),
+ *     once a minute around the session and every 5 minutes otherwise (see `pace`
+ *     in marketData.js), so a terminal left open does not burn the Worker's daily limit,
+ *   - outside 8:20 AM to the close, skips ticks while the tab is hidden and, when it
+ *     comes back, fires at once if its wait has passed; in market hours a hidden tab
+ *     keeps polling,
  *   - aborts the in-flight request and stops on unmount,
  *   - swallows rejections, because a polled panel must never break the page.
  *
@@ -38,9 +43,9 @@ export default function usePolling(callback, intervalMs, deps = [], options = {}
     const ctrl = new AbortController();
     const hasDoc = typeof document !== 'undefined';
 
-    const tick = () => {
-      if (cancelled) return;
-      if (pauseWhenHidden && hasDoc && document.visibilityState === 'hidden') return;
+    const due = pacer(intervalMs, { hidden: pauseWhenHidden });
+    const tick = (force = false) => {
+      if (cancelled || !due(force)) return;
       try {
         // Rejections are expected here (offline, aborted, Worker down) and are
         // never the page's problem — the caller shows its own quiet fallback.
@@ -50,11 +55,11 @@ export default function usePolling(callback, intervalMs, deps = [], options = {}
       }
     };
 
-    if (runImmediately) tick();
-    const id = setInterval(tick, intervalMs);
+    if (runImmediately) tick(true);
+    const id = setInterval(() => tick(), intervalMs);
 
     const onVisible = () => {
-      if (document.visibilityState === 'visible') tick();
+      if (document.visibilityState === 'visible') tick(); // only if the wait has passed: tab switching must not undo the schedule
     };
     if (pauseWhenHidden && hasDoc) document.addEventListener('visibilitychange', onVisible);
 

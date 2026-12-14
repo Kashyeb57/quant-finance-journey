@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { marketStatus } from './marketData';
 import { fmtPrice, fmtSignedMoney, fmtClockCT } from '../../lib/format';
-import { getPortfolio } from '../../lib/market';
+import { getPortfolioShared } from '../../lib/market';
 import usePolling from '../../lib/usePolling';
 import { PortfolioSkeletonBody } from './Skeletons';
 import styles from './styles.module.css';
@@ -26,9 +26,9 @@ const fmtAsOf = (iso) => fmtClockCT(iso);
 export default function Portfolio() {
   const [state, setState] = useState({ status: 'loading' });
 
-  usePolling(async ({ signal, cancelled }) => {
+  usePolling(async ({ cancelled }) => {
     try {
-      const d = await getPortfolio({ signal });
+      const d = await getPortfolioShared();
       if (cancelled()) return;
       if (d && d.account && !d.error) setState({ status: 'ok', data: d });
       else setState((s) => (s.status === 'ok' ? s : { status: 'idle' }));

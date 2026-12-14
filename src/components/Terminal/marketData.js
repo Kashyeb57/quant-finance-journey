@@ -310,5 +310,55 @@ export function marketStatus(now = new Date()) {
   return { state: 'closed', label: 'Market closed' };
 }
 
+/**
+ * How fast the site polls the market Worker (Joyeb, 2026-12-14). The account's free plan allows 100,000 Worker
+ * requests a day, and an open Terminal used them all. On trading days, New York time (CT + 1 h):
+ *   'live'  09:20 ET (8:20 AM CT, ten minutes before the open) to the close: every poll at its normal speed,
+ *           and a hidden tab keeps polling
+ *   'edge'  08:00-09:20 ET and close-18:00 ET (7-8:20 AM and 3-5 PM CT): news at normal speed, the rest once a minute
+ *   'quiet' any other time, weekends and NYSE holidays: everything every 5 minutes
+ * Outside 'live' a hidden tab does not poll.
+ */
+export function pace(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(now);
+  const get = (t) => (parts.find((p) => p.type === t) || {}).value;
+  const day = get('weekday');
+  const date = `${get('year')}-${get('month')}-${get('day')}`;
+  const mins = (parseInt(get('hour'), 10) % 24) * 60 + parseInt(get('minute'), 10);
+  if (day === 'Sat' || day === 'Sun' || NYSE_HOLIDAYS[date]) return 'quiet';
+  const close = NYSE_EARLY_CLOSES.has(date) ? 780 : 960;
+  if (mins >= 560 && mins < close) return 'live';
+  if ((mins >= 480 && mins < 560) || (mins >= close && mins < 1080)) return 'edge';
+  return 'quiet';
+}
+
+/** The wait between two fetches of a poll written for `baseMs`, at time `now`. News keeps its speed in 'edge'. */
+export function paceMs(baseMs, news = false, now = new Date()) {
+  const p = pace(now);
+  if (p === 'live' || (p === 'edge' && news)) return baseMs;
+  return Math.max(baseMs, p === 'edge' ? 60000 : 300000);
+}
+
+/**
+ * A gate for one poll timer that keeps ticking at its normal `baseMs`: `due()` says whether this tick should fetch;
+ * `due(true)` always does (first load, the tab came back into view). `hidden: false` polls hidden tabs at any hour.
+ */
+export function pacer(baseMs, { news = false, hidden = true } = {}) {
+  let last = 0;
+  return (force = false) => {
+    const now = new Date();
+    if (hidden && typeof document !== 'undefined' && document.visibilityState === 'hidden' && pace(now) !== 'live') return false;
+    const wait = paceMs(baseMs, news, now);
+    // Timers drift, so a poll is due once at least half a tick short of its wait has passed; this also
+    // stops a tab switch from fetching again right after a fetch.
+    if (!force && now.getTime() - last < wait - baseMs / 2) return false;
+    last = now.getTime();
+    return true;
+  };
+}
+
 /* fmtPrice / fmtVolume now live in src/lib/format.js and are re-exported at the
  * top of this file, so every page formats prices and volume identically. */

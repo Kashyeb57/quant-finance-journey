@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { sharedSnapshot, marketStatus, fmtPrice, fmtVolume, isCrypto } from './marketData';
+import { sharedSnapshot, marketStatus, fmtPrice, fmtVolume, isCrypto, pacer } from './marketData';
 import { subscribeCryptoTicker } from './cryptoStream';
 import { subscribeStockTrades } from './stockStream';
 import styles from './styles.module.css';
@@ -11,6 +11,8 @@ import styles from './styles.module.css';
  */
 
 const REFRESH_MS = 2500;
+// While the stream delivers trades the price moves tick by tick; the poll then only refreshes volume and the day's range.
+const STATS_MS = 15000;
 
 // Crypto trades 24/7, so it shouldn't inherit the US-equities session badge.
 function statusFor(ticker) {
@@ -23,8 +25,9 @@ function statusFor(ticker) {
 const FEED = {
   live: { label: 'Streaming', cls: 'feed_live',
           title: 'Tick-by-tick trades streaming live from Alpaca (IEX feed).' },
-  polled: { label: `Polled ${REFRESH_MS / 1000}s`, cls: 'feed_polled',
-            title: `Live stream unavailable — the price is refreshed every ${REFRESH_MS / 1000} seconds instead. `
+  polled: { label: 'Polled', cls: 'feed_polled',
+            title: `Live stream unavailable — the price is refreshed every ${REFRESH_MS / 1000} seconds from 8:20 AM to the close (CT), `
+                 + 'every minute or 5 minutes outside those hours. '
                  + 'The data plan allows one streaming connection at a time, so this happens when it is already in use.' },
 };
 
@@ -44,10 +47,15 @@ export default function PriceHeader({ ticker }) {
     setFeed(null);
     setStatus(statusFor(ticker));
 
-    async function pull() {
-      if (document.visibilityState === 'hidden') return;
+    const due = pacer(REFRESH_MS);
+    let lastTick = 0;
+    let lastPull = 0;
+    async function pull(force = false) {
+      if (!force && Date.now() - lastTick < 5000 && Date.now() - lastPull < STATS_MS) return;
+      if (!due(force)) return;
       const s = await sharedSnapshot(ticker);
       if (cancelled || !s) return;
+      lastPull = Date.now(); // only a snapshot that landed starts the 15 s wait; a failed one retries on the next tick
       if (prevPrice.current != null && s.last != null && s.last !== prevPrice.current) {
         setFlash(s.last > prevPrice.current ? 'up' : 'down');
         clearTimeout(flashTimer.current);
@@ -62,7 +70,7 @@ export default function PriceHeader({ ticker }) {
 
     if (isCrypto(ticker)) {
       // Immediate snapshot, then live tick-by-tick from Coinbase's stream.
-      pull();
+      pull(true);
       unsub = subscribeCryptoTicker(ticker, (t) => {
         if (cancelled) return;
         const last = t.price;
@@ -89,12 +97,13 @@ export default function PriceHeader({ ticker }) {
       // limit does not apply to it.
       setFeed('live');
     } else {
-      pull();
-      dataTimer = setInterval(pull, REFRESH_MS);
+      pull(true);
+      dataTimer = setInterval(() => pull(), REFRESH_MS);
       // Live last price tick-by-tick when the market is open; the poll fills in
       // the rest of the stats (and keeps working when the market is closed).
       unsub = subscribeStockTrades(ticker, (t) => {
         if (cancelled) return;
+        lastTick = Date.now();
         const last = t.price;
         if (prevPrice.current != null && last !== prevPrice.current) {
           setFlash(last > prevPrice.current ? 'up' : 'down');
@@ -120,7 +129,7 @@ export default function PriceHeader({ ticker }) {
     }
 
     const clockTimer = setInterval(() => setStatus(statusFor(ticker)), 30000);
-    const onVisible = () => { if (document.visibilityState === 'visible') pull(); };
+    const onVisible = () => { if (document.visibilityState === 'visible') pull(); }; // only if the wait has passed
     document.addEventListener('visibilitychange', onVisible);
 
     return () => {

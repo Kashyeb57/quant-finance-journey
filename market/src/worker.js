@@ -1305,20 +1305,13 @@ function rssResponse(request, body, status, cacheSeconds) {
   });
 }
 
-async function handleRss(request, env, url, ctx) {
-  const target = rssTarget(url.searchParams.get('url') || '');
-  if (!target) return rssResponse(request, 'Feed not allowed', 400, 0);
-
-  const cache = caches.default;
-  const cacheKey = new Request(`https://rss.internal/${encodeURIComponent(target.href)}`);
-  const hit = await cache.match(cacheKey);
-  if (hit) return rssResponse(request, await hit.text(), 200, RSS_CACHE_SECONDS);
-
-  let res;
+// One allowed feed, as bytes: { body } on success, otherwise { status, error } with the message /_m/rss sends.
+async function loadFeed(target) {
+  let body;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), RSS_TIMEOUT_MS);
   try {
-    res = await fetch(target.href, {
+    const res = await fetch(target.href, {
       signal: ctrl.signal,
       redirect: 'follow',
       headers: {
@@ -1326,25 +1319,92 @@ async function handleRss(request, env, url, ctx) {
         'Accept': 'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5',
       },
     });
+    // A redirect must not carry us off the allowlist.
+    if (res.url && !rssTarget(res.url)) return { status: 502, error: 'Feed redirected off the allowlist' };
+    if (!res.ok) return { status: 502, error: `Feed returned ${res.status}` };
+    const declared = Number(res.headers.get('Content-Length') || 0);
+    if (declared > RSS_MAX_BYTES) return { status: 502, error: 'Feed too large' };
+    // The body read is inside the try and the timer: a connection lost or stalled mid-body loses this one feed,
+    // not the whole /_m/news answer.
+    body = new Uint8Array(await res.arrayBuffer());
   } catch (_) {
-    return rssResponse(request, 'Feed unreachable', 504, 0);
+    return { status: 504, error: 'Feed unreachable' };
   } finally {
     clearTimeout(timer);
   }
-  // A redirect must not carry us off the allowlist.
-  if (res.url && !rssTarget(res.url)) return rssResponse(request, 'Feed redirected off the allowlist', 502, 0);
-  if (!res.ok) return rssResponse(request, `Feed returned ${res.status}`, 502, 0);
-  const declared = Number(res.headers.get('Content-Length') || 0);
-  if (declared > RSS_MAX_BYTES) return rssResponse(request, 'Feed too large', 502, 0);
+  if (body.byteLength > RSS_MAX_BYTES) return { status: 502, error: 'Feed too large' };
+  const head = new TextDecoder().decode(body.subarray(0, 4096));
+  if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(head)) return { status: 502, error: 'Not a feed' };
+  return { body };
+}
 
-  const text = await res.text();
-  if (text.length > RSS_MAX_BYTES) return rssResponse(request, 'Feed too large', 502, 0);
-  if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(text.slice(0, 4096))) return rssResponse(request, 'Not a feed', 502, 0);
+async function handleRss(request, env, url, ctx) {
+  const target = rssTarget(url.searchParams.get('url') || '');
+  if (!target) return rssResponse(request, 'Feed not allowed', 400, 0);
 
-  const stored = new Response(text, { headers: { 'Cache-Control': `public, max-age=${RSS_CACHE_SECONDS}` } });
+  const cache = caches.default;
+  const cacheKey = new Request(`https://rss.internal/${encodeURIComponent(target.href)}`);
+  const hit = await cache.match(cacheKey);
+  if (hit) return rssResponse(request, await hit.arrayBuffer(), 200, RSS_CACHE_SECONDS);
+
+  const feed = await loadFeed(target);
+  if (feed.error) return rssResponse(request, feed.error, feed.status, 0);
+  const stored = new Response(feed.body, { headers: { 'Cache-Control': `public, max-age=${RSS_CACHE_SECONDS}` } });
   if (ctx && ctx.waitUntil) ctx.waitUntil(cache.put(cacheKey, stored));
   else await cache.put(cacheKey, stored);
-  return rssResponse(request, text, 200, RSS_CACHE_SECONDS);
+  return rssResponse(request, feed.body, 200, RSS_CACHE_SECONDS);
+}
+
+// ── All news feeds in one request (GET /_m/news?u=…&u=…) ──────────────
+// /_m/rss once per feed cost 29 Worker requests a poll, and Workers Free counts every request (100,000 a day for the
+// account, used up on 2026-12-14). Same allowlist and limits as /_m/rss. The answer is one line of JSON,
+// {"feeds":[{"n":<bytes>} | {"error":"…"}]} in the order asked, then each feed's raw bytes back to back: no
+// decoding or escaping here, which keeps it inside the free plan's 10 ms of CPU. One cache entry for the whole
+// answer keeps the subrequests (1 match + up to 30 fetches + 1 put) under the free plan's 50.
+const NEWS_MAX_FEEDS = 30;
+const NEWS_MAX_BYTES = 8 * 1024 * 1024;
+const NEWS_CACHE_SECONDS = 30;
+
+function newsResponse(request, body, status = 200) {
+  return new Response(body, {
+    status,
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      ...corsHeaders(request),
+    },
+  });
+}
+
+async function handleNews(request, env, url, ctx) {
+  const raw = url.searchParams.getAll('u');
+  if (raw.length === 0 || raw.length > NEWS_MAX_FEEDS) return json(request, { error: `Ask for 1 to ${NEWS_MAX_FEEDS} feeds` }, 400);
+  const targets = raw.map(rssTarget);
+  if (targets.some((t) => !t)) return json(request, { error: 'Feed not allowed' }, 400);
+
+  const cache = caches.default;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(targets.map((t) => t.href).join('\n')));
+  const key = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  const cacheKey = new Request(`https://news.internal/${key}`);
+  const hit = await cache.match(cacheKey);
+  if (hit) return newsResponse(request, hit.body);
+
+  let used = 0;
+  const feeds = await Promise.all(targets.map(async (t) => {
+    const feed = await loadFeed(t);
+    if (feed.error) return feed;
+    used += feed.body.byteLength;
+    return used > NEWS_MAX_BYTES ? { error: 'Too much news at once' } : feed;
+  }));
+  const index = JSON.stringify({ feeds: feeds.map((f) => (f.error ? { error: f.error } : { n: f.body.byteLength })) });
+  const body = new Blob([index, '\n', ...feeds.filter((f) => !f.error).map((f) => f.body)]);
+  if (feeds.some((f) => !f.error)) { // a total failure is not cached, so the next poll tries again
+    const stored = new Response(body, { headers: { 'Cache-Control': `public, max-age=${NEWS_CACHE_SECONDS}` } });
+    if (ctx && ctx.waitUntil) ctx.waitUntil(cache.put(cacheKey, stored));
+    else await cache.put(cacheKey, stored);
+  }
+  return newsResponse(request, body);
 }
 
 export default {
@@ -1385,6 +1445,7 @@ export default {
     if (url.pathname === '/_m/gex')       return handleGex(request, env, url);
     if (url.pathname === '/_m/chain')     return handleChain(request, env, url);
     if (url.pathname === '/_m/rss')       return handleRss(request, env, url, ctx);
+    if (url.pathname === '/_m/news')      return handleNews(request, env, url, ctx);
     if (url.pathname === '/_m/health')    return json(request, { ok: true });
 
     return json(request, { error: 'Not found' }, 404);

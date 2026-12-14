@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useColorMode } from '@docusaurus/theme-common';
-import { fetchBars, sharedSnapshot, tfConfig, isCrypto, cryptoGran, TIMEFRAMES, fmtPrice } from './marketData';
+import { fetchBars, sharedSnapshot, tfConfig, isCrypto, cryptoGran, TIMEFRAMES, fmtPrice, pacer } from './marketData';
 import { subscribeCryptoTicker } from './cryptoStream';
 import { subscribeStockTrades } from './stockStream';
-import { getGex, getPortfolio } from '../../lib/market';
+import { getGex, getPortfolioShared } from '../../lib/market';
 import { apiBase } from '../../lib/api';
 import usePolling from '../../lib/usePolling';
 import styles from './styles.module.css';
@@ -352,6 +352,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
     let synced = 0;        // newest polled bar already drawn (official from here back)
     let lastTradeMs = 0;   // when a trade last moved the live candle
     let lastStreamMs = 0;  // when the trade stream last delivered one
+    let dueBars = () => true; // set to the market-hours pacer once the poll starts
     lastBarRef.current = null;
 
     async function fullLoad() {
@@ -384,8 +385,8 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
     // candle behind the live price: it must never roll back the candle live
     // trades are forming. Finished candles that were drawn from trades are
     // swapped for the official bar (v5's historical update).
-    async function tick() {
-      if (document.visibilityState === 'hidden') return;
+    async function tick(force = false) {
+      if (!dueBars(force)) return;
       const { bars, source } = await fetchBars(ticker, timeframe);
       const s = seriesRef.current;
       if (cancelled || !s || !bars.length) return;
@@ -459,7 +460,9 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
             // Stocks: polling is the always-on baseline (works when closed, or if
             // the stream Worker isn't deployed); the WS adds tick-by-tick when open.
             const { pollMs } = tfConfig(timeframe);
-            pollRef.current = setInterval(tick, pollMs);
+            dueBars = pacer(pollMs);
+            dueBars(true); // the bars were just loaded
+            pollRef.current = setInterval(() => tick(), pollMs);
             unsub = subscribeStockTrades(ticker, (t) => {
               lastStreamMs = Date.now();
               applyTrade(t);
@@ -468,8 +471,10 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
             // or visitor may hold it): move the live candle from the latest
             // trade instead. The price header polls the same snapshot, and the
             // two share each request.
+            const dueSnap = pacer(SNAP_MS);
+            dueSnap(true); // the price header fetched the snapshot as the page opened
             snapTimer = setInterval(async () => {
-              if (document.visibilityState === 'hidden' || Date.now() - lastStreamMs < 5000) return;
+              if (Date.now() - lastStreamMs < 5000 || !dueSnap()) return;
               const s = await sharedSnapshot(ticker);
               if (cancelled || !s || s.last == null || !s.at) return;
               applyTrade({ price: +s.last, timeSec: Math.floor(Date.parse(s.at) / 1000) });
@@ -480,7 +485,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
     }, 120);
 
     const onVisible = () => {
-      if (document.visibilityState === 'visible') tick();
+      if (document.visibilityState === 'visible') tick(); // only if the wait has passed
     };
     document.addEventListener('visibilitychange', onVisible);
 
@@ -585,10 +590,10 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
     setPos(null); setPl(null); setPlY(null);
   }, [ticker]);
 
-  usePolling(async ({ signal, cancelled }) => {
+  usePolling(async ({ cancelled }) => {
     const sym = (ticker || '').toUpperCase();
     try {
-      const d = await getPortfolio({ signal });
+      const d = await getPortfolioShared();
       if (cancelled() || !d || !Array.isArray(d.positions)) return;
       setPos(d.positions.find((x) => (x.symbol || '').toUpperCase() === sym) || null);
     } catch (_) { /* overlay is optional — never break the chart */ }
@@ -672,7 +677,8 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
     // Refresh while the panel is open. Implied vols move all day, and just
     // after the open CBOE's delayed feed can still carry no IVs at all, so a
     // chain fetched then must not stay empty until the page is reloaded.
-    const id = setInterval(() => load(false), GEX_REFRESH_MS);
+    const dueGex = pacer(GEX_REFRESH_MS);
+    const id = setInterval(() => { if (dueGex()) load(false); }, GEX_REFRESH_MS);
     return () => { cancelled = true; clearInterval(id); };
   }, [gexTarget, gexFollows, ticker, gexExp, showGex]);
 
@@ -685,7 +691,8 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
       .then((d) => { if (alive && d && Array.isArray(d.rows)) setGammaRows({ sym: ticker, rows: d.rows, spot: d.spot }); })
       .catch(() => { /* the next refresh tries again */ });
     load();
-    const id = setInterval(load, GEX_REFRESH_MS); // open interest is fixed intraday; this only catches a failed first load
+    const dueGamma = pacer(GEX_REFRESH_MS);
+    const id = setInterval(() => { if (dueGamma()) load(); }, GEX_REFRESH_MS); // open interest is fixed intraday; this only catches a failed first load
     return () => { alive = false; clearInterval(id); };
   }, [gamma, ticker]);
   useEffect(() => {

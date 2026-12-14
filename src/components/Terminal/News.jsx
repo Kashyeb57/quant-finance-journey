@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { rssUrl } from '@site/src/lib/market';
+import { newsUrl, splitNews } from '@site/src/lib/market';
+import { pacer } from './marketData';
 import { NewsSkeleton } from './Skeletons';
 import styles from './styles.module.css';
 
@@ -85,10 +86,9 @@ const RANGES = [
   { code: 'ALL', h: null },
 ];
 
-// The site's own Worker first; the public proxies only as a fallback, since
-// they go down without notice (both were down together on 2026-09-14).
+// The site's own Worker (fetchNews) first; these public proxies only for a feed it could not bring,
+// since they go down without notice (both were down together on 2026-09-14).
 const PROXIES = [
-  (u) => rssUrl(u),
   (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
   (u) => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
 ];
@@ -234,6 +234,16 @@ async function fetchFeed(feed, signal) {
     } catch (e) { /* timed out, aborted or failed: next proxy */ }
   }
   return [];
+}
+
+// Every RSS feed through the Worker in one request: one XML string (or null) per feed, all null if it failed.
+async function fetchNews(feeds, signal) {
+  if (feeds.length === 0 || (signal && signal.aborted)) return [];
+  try {
+    const res = await fetchWithTimeout(newsUrl(feeds.map((f) => f.url)), PROXY_TIMEOUT_MS + 4000, signal);
+    if (res.ok) return splitNews(await res.arrayBuffer());
+  } catch (e) { /* timed out, aborted or failed: each feed tries the public proxies */ }
+  return feeds.map(() => null);
 }
 
 async function fetchChannelFeed(feed, signal) {
@@ -469,18 +479,25 @@ export default function News({ ticker }) {
 
     if (initial) { setLoading(true); setError(null); setItems([]); }
     const feeds = [...FEEDS, ...CHANNEL_FEEDS].filter((f) => c === 'ALL' || f.cat === c);
+    const rss = feeds.filter((f) => !f.endpoint);
     let received = 0;
 
-    // Show each feed's headlines as soon as it arrives instead of waiting for
-    // the slowest proxy; any success also clears an earlier error.
-    await Promise.allSettled(feeds.map(async (feed) => {
-      const fresh = feed.endpoint ? await fetchChannelFeed(feed, ctrl.signal) : await fetchFeed(feed, ctrl.signal);
+    // Show each source's headlines as soon as they arrive instead of waiting for
+    // the slowest one; any success also clears an earlier error.
+    const show = (fresh) => {
       if (!current() || fresh.length === 0) return;
       received += fresh.length;
       setItems((prev) => mergeHeadlines(prev, fresh));
       setLoading(false);
       setError(null);
-    }));
+    };
+    await Promise.allSettled([
+      ...feeds.filter((f) => f.endpoint).map(async (feed) => show(await fetchChannelFeed(feed, ctrl.signal))),
+      fetchNews(rss, ctrl.signal).then((xmls) => Promise.allSettled(rss.map(async (feed, i) => {
+        const parsed = xmls[i] ? parseFeed(xmls[i], feed) : [];
+        show(parsed.length ? parsed : await fetchFeed(feed, ctrl.signal));
+      }))),
+    ]);
 
     if (!current()) return;
     inFlight.current = null;
@@ -498,12 +515,17 @@ export default function News({ ticker }) {
   }, []);
 
   useEffect(() => {
+    // Every 30 s from 7:00 AM to 5:00 PM CT on trading days, 5 minutes otherwise; a hidden tab
+    // keeps polling only while the market is open (pacer in marketData.js).
+    const due = pacer(30 * 1000, { news: true });
+    due(true);
     load(cat, true);
-    // Each feed is one Worker request and the free plan allows 100,000 a day for the whole account; a 30 s poll in
-    // an open tab used them all up (2026-12-14). Poll on fetchFeed's 2-minute cache bucket, and not while hidden.
-    const id = setInterval(() => { if (document.visibilityState !== 'hidden') load(cat, false); }, 120 * 1000);
+    const id = setInterval(() => { if (due()) load(cat, false); }, 30 * 1000);
+    const onVisible = () => { if (document.visibilityState === 'visible' && due()) load(cat, false); }; // only if the wait has passed
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
       cancelLoads();
     };
   }, [cat, load, cancelLoads]);

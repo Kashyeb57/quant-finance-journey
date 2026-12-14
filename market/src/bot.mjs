@@ -68,10 +68,12 @@ export async function handleBot(request, env, url, { json, ownerOk, safeEq }) {
     if (!report || typeof report !== 'object' || Array.isArray(report)) return json(request, { error: 'bad_report' }, 400);
     await db.prepare('UPDATE paper_bot SET report = ?, seen_at = ? WHERE id = 1').bind(text, new Date().toISOString()).run();
     // The report carries the newest 60 closed trades; keeping each one (asset + open time = one trade) builds the full list.
+    // A trade already stored unchanged is skipped: rewriting all 60 every minute cost D1 rows written (free plan: 100,000 a day).
     const trades = (Array.isArray(report.trades) ? report.trades : [])
       .filter((x) => x && typeof x.asset === 'string' && typeof x.open === 'string' && typeof x.close === 'string');
     if (trades.length) {
-      await db.batch(trades.map((x) => db.prepare('INSERT OR REPLACE INTO paper_bot_trades (k, close, trade) VALUES (?, ?, ?)')
+      await db.batch(trades.map((x) => db.prepare('INSERT INTO paper_bot_trades (k, close, trade) VALUES (?, ?, ?) '
+        + 'ON CONFLICT(k) DO UPDATE SET close = excluded.close, trade = excluded.trade WHERE trade != excluded.trade')
         .bind(`${x.asset}|${x.open}`, x.close, JSON.stringify(x))));
     }
     return json(request, { ok: true });

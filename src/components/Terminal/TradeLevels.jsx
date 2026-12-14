@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { fetchBars } from './marketData';
+import { fetchBars, pacer } from './marketData';
 import { tradeStatus, isHit } from './stopRules.mjs';
 
 /*
@@ -75,7 +75,9 @@ export default function TradeLevels({ seriesRef, lastBarRef, trade, ticker, tfSe
     let alive = true;
     const get = () => fetchBars(ticker, '1Min').then(({ bars: b }) => { if (alive) setBars(b); }).catch(() => {});
     get();
-    const id = setInterval(() => { if (document.visibilityState !== 'hidden') get(); }, 15000);
+    const due = pacer(15000);
+    due(true); // get() just ran
+    const id = setInterval(() => { if (due()) get(); }, 15000);
     return () => { alive = false; clearInterval(id); };
   }, [ticker, trade && trade.time]); // eslint-disable-line react-hooks/exhaustive-deps
   const base = useMemo(() => (trade && bars ? tradeStatus(bars, trade, tfSec) : null), [trade, bars, tfSec]);

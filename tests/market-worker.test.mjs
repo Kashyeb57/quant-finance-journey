@@ -128,6 +128,50 @@ test('every Terminal news feed host is on the Worker allowlist', async () => {
   }
 });
 
+// ── All feeds in one request (/_m/news) ─────────────────────────────────────
+const { extract } = await import('./extract.mjs');
+const { splitNews } = extract('src/lib/market.js', 'export function splitNews', '/* ----', ['splitNews']);
+const news = (feeds) => call(`/_m/news?${feeds.map((u) => `u=${encodeURIComponent(u)}`).join('&')}`);
+const BBC = 'https://feeds.bbci.co.uk/news/business/rss.xml';
+const WIRED = 'https://www.wired.com/feed/rss';
+const FT = 'https://www.ft.com/markets?format=rss';
+
+test('/_m/news answers every feed in order in one request, then serves it from one cache entry', async () => {
+  upstream = (href) => (href.includes('ft.com') ? { status: 503, body: 'down' } : { body: RSS.replace('<title>x', `<title>${new URL(href).hostname} café`) });
+  const res = await news([BBC, FT, WIRED]);
+  assert.equal(res.status, 200);
+  const xmls = splitNews(await res.arrayBuffer());
+  assert.equal(xmls.length, 3);
+  assert.match(xmls[0], /feeds\.bbci\.co\.uk café/);
+  assert.equal(xmls[1], null, 'a failed feed is null, and the others still arrive');
+  assert.match(xmls[2], /www\.wired\.com café/);
+  assert.equal(calls.length, 3);
+  assert.equal(cache.size, 1, 'one cache entry for the whole answer');
+  calls = [];
+  assert.deepEqual(splitNews(await (await news([BBC, FT, WIRED])).arrayBuffer()), xmls);
+  assert.deepEqual(calls, [], 'a cached answer makes no upstream request');
+});
+
+test('/_m/news: a feed whose body breaks mid-download loses only that feed', async () => {
+  upstream = (href) => (href.includes('wired') ? { body: new ReadableStream({ pull(c) { c.error(new Error('Network connection lost.')); } }) } : { body: RSS });
+  const res = await news([BBC, WIRED]);
+  assert.equal(res.status, 200);
+  const xmls = splitNews(await res.arrayBuffer());
+  assert.match(xmls[0], /<rss/);
+  assert.equal(xmls[1], null);
+});
+
+test('/_m/news refuses foreign feeds and oversized asks before any request, and does not cache a total failure', async () => {
+  upstream = () => ({ body: RSS });
+  assert.equal((await news([BBC, 'https://evil.example.com/rss'])).status, 400);
+  assert.equal((await news(Array.from({ length: 31 }, (_, i) => `${BBC}?n=${i}`))).status, 400);
+  assert.equal((await call('/_m/news')).status, 400);
+  assert.deepEqual(calls, []);
+  upstream = () => ({ status: 500, body: 'down' });
+  assert.deepEqual(splitNews(await (await news([BBC, WIRED])).arrayBuffer()), [null, null]);
+  assert.equal(cache.size, 0);
+});
+
 // ── Position notes (needs node:sqlite, Node 22.5+) ───────────────────────────
 let DatabaseSync = null;
 try { ({ DatabaseSync } = await import('node:sqlite')); } catch { /* older Node */ }

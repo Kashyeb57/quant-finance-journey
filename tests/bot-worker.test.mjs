@@ -67,6 +67,14 @@ t('every closed trade the bot reports is kept, once, newest first', async () => 
   await post([a]);
   await post([b, a, { asset: 'bad' }]);                                  // a again (the report repeats the newest 60)
   assert.deepEqual((await call(e, '/_m/bot/trades')).data.trades, [b, a]);
+  const changes = () => db.prepare('SELECT total_changes() AS n').get().n;
+  let before = changes();
+  await post([b, a]);
+  assert.equal(changes() - before, 1, 'an unchanged repost writes only the report row');
+  before = changes();
+  await post([b, { ...a, pnl: 13 }]);
+  assert.equal(changes() - before, 2, 'a changed trade is rewritten');
+  assert.deepEqual((await call(e, '/_m/bot/trades')).data.trades, [b, { ...a, pnl: 13 }]);
 });
 
 test('option symbols read as words; stock symbols are not options', () => {

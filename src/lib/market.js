@@ -71,12 +71,27 @@ export function getChain(symbol, exp, opts) {
 }
 
 /**
- * URL that returns a news feed's raw RSS/Atom XML through the Worker. Only the
- * hosts the Terminal's news panel uses are allowed (RSS_HOSTS in the Worker).
- * A URL rather than a fetch because the panel owns its own timeout and abort.
+ * URL that returns several news feeds' raw RSS/Atom XML through the Worker in one
+ * request (handleNews). Only the hosts the Terminal's news panel uses are allowed
+ * (RSS_HOSTS in the Worker). A URL rather than a fetch because the panel owns its
+ * own timeout and abort.
  */
-export function rssUrl(feedUrl) {
-  return apiUrl(`/_m/rss?url=${encodeURIComponent(feedUrl)}`);
+export function newsUrl(feedUrls) {
+  return apiUrl(`/_m/news?${feedUrls.map((u) => `u=${encodeURIComponent(u)}`).join('&')}`);
+}
+
+/** Splits a /_m/news answer into one XML string (or null) per feed asked for, in order. */
+export function splitNews(buf) {
+  const bytes = new Uint8Array(buf);
+  const nl = bytes.indexOf(10);
+  const { feeds } = JSON.parse(new TextDecoder().decode(bytes.subarray(0, nl)));
+  let at = nl + 1;
+  return feeds.map((f) => {
+    if (!f.n) return null;
+    const xml = new TextDecoder().decode(bytes.subarray(at, at + f.n));
+    at += f.n;
+    return xml;
+  });
 }
 
 /* ------------------------------------------------- paper trading account */
@@ -84,6 +99,17 @@ export function rssUrl(feedUrl) {
 /** Account equity + open positions. Read-only; safe for any visitor. */
 export function getPortfolio(opts) {
   return getJson('/_m/portfolio', opts);
+}
+
+// The Portfolio tile (every 15 s) and each chart (every 20 s) read the same account: calls within 14 s share one
+// request. No abort signal, because a shared request outlives the caller that started it.
+let portfolioShare = null;
+export function getPortfolioShared() {
+  if (portfolioShare && Date.now() - portfolioShare.at < 14000) return portfolioShare.promise;
+  const promise = getPortfolio();
+  portfolioShare = { at: Date.now(), promise };
+  promise.catch(() => { if (portfolioShare && portfolioShare.promise === promise) portfolioShare = null; }); // a failure is not shared
+  return promise;
 }
 
 /** Closed-trade ledger + equity curve. Read-only. */
