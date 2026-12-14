@@ -499,7 +499,9 @@ export default function News({ ticker }) {
 
   useEffect(() => {
     load(cat, true);
-    const id = setInterval(() => load(cat, false), 30 * 1000);
+    // Each feed is one Worker request and the free plan allows 100,000 a day for the whole account; a 30 s poll in
+    // an open tab used them all up (2026-12-14). Poll on fetchFeed's 2-minute cache bucket, and not while hidden.
+    const id = setInterval(() => { if (document.visibilityState !== 'hidden') load(cat, false); }, 120 * 1000);
     return () => {
       clearInterval(id);
       cancelLoads();
