@@ -24,8 +24,8 @@ const SLEEVE_NAME = Object.fromEntries(SLEEVES.map((s) => [s.id, s.name]));
 const money = (v) => (v == null || Number.isNaN(v) ? '—' : `$${fmtPrice(v)}`);
 const dir = (v) => (v == null ? '' : v >= 0 ? styles.up : styles.down);
 const side = (s) => (s > 0 ? 'Long' : 'Short');
-// Options follow the chart signal: a call is the Long trade, a put the Short one (both are bought).
-const sideOf = (t) => { const c = contract(t.asset); return c ? side(c.call ? 1 : -1) : side(t.side); };
+// The bot only ever buys options (a call on a long signal, a put on a short one); stock is long or short.
+const sideOf = (t) => (contract(t.asset) ? 'Buy' : side(t.side));
 const name = (asset) => contract(asset)?.label || asset;
 const clock = (iso) => (iso ? fmtClockCT(iso, { withSeconds: false }) : '—');
 
@@ -33,6 +33,37 @@ function Gamma({ sym, musd, at }) {
   if (musd == null) return '—';
   const g = gammaLevel(sym, musd, Date.parse(at));
   return g ? `${g.level} · ${g.pct}/100` : `${musd}M`;
+}
+
+// Closed trades of one kind (stock or options), newest first.
+function Trades({ title, list }) {
+  return (
+    <div className={`${styles.pfTableWrap} ${styles.botAll}`}>
+      <table className={styles.pfTable}>
+        <thead>
+          <tr><th>{title} ({list.length})</th><th>Closed</th><th>Sleeve</th><th>Asset</th><th>Side</th>
+            <th className={styles.pfNum}>Qty</th><th className={styles.pfNum}>Entry</th><th className={styles.pfNum}>Exit</th>
+            <th className={styles.pfNum}>P/L</th></tr>
+        </thead>
+        <tbody>
+          {list.length === 0 && <tr><td colSpan={9}>None yet. Each trade is listed here once it closes.</td></tr>}
+          {list.map((t) => (
+            <tr key={`${t.asset}-${t.open}`}>
+              <td>{fmtDateCT(t.open, { withTime: true })}</td>
+              <td>{clock(t.close)}</td>
+              <td>{SLEEVE_NAME[t.sleeve] || t.sleeve}</td>
+              <td className={styles.pfSym}>{name(t.asset)}</td>
+              <td>{sideOf(t)}</td>
+              <td className={styles.pfNum}>{t.qty}</td>
+              <td className={styles.pfNum}>{money(t.entry)}</td>
+              <td className={styles.pfNum}>{money(t.exit)}</td>
+              <td className={`${styles.pfNum} ${dir(t.pnl)}`}>{fmtSignedMoney(t.pnl)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export default function PaperBot() {
@@ -200,32 +231,8 @@ export default function PaperBot() {
         </div>
       )}
 
-      {closed.length > 0 && (
-        <div className={`${styles.pfTableWrap} ${styles.botAll}`}>
-          <table className={styles.pfTable}>
-            <thead>
-              <tr><th>All trades ({closed.length})</th><th>Closed</th><th>Sleeve</th><th>Asset</th><th>Side</th>
-                <th className={styles.pfNum}>Qty</th><th className={styles.pfNum}>Entry</th><th className={styles.pfNum}>Exit</th>
-                <th className={styles.pfNum}>P/L</th></tr>
-            </thead>
-            <tbody>
-              {closed.map((t) => (
-                <tr key={`${t.asset}-${t.open}`}>
-                  <td>{fmtDateCT(t.open, { withTime: true })}</td>
-                  <td>{clock(t.close)}</td>
-                  <td>{SLEEVE_NAME[t.sleeve] || t.sleeve}</td>
-                  <td className={styles.pfSym}>{name(t.asset)}</td>
-                  <td>{sideOf(t)}</td>
-                  <td className={styles.pfNum}>{t.qty}</td>
-                  <td className={styles.pfNum}>{money(t.entry)}</td>
-                  <td className={styles.pfNum}>{money(t.exit)}</td>
-                  <td className={`${styles.pfNum} ${dir(t.pnl)}`}>{fmtSignedMoney(t.pnl)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {r && <Trades title="Stock trades" list={closed.filter((t) => t.sleeve === 'stock')} />}
+      {r && <Trades title="Options trades" list={closed.filter((t) => t.sleeve !== 'stock')} />}
 
       {r && (
         <div className={styles.botLog}>

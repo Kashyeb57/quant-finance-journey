@@ -4,11 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extract } from './extract.mjs';
 
-const { moveTile, sanitize, DEFAULT_ROWS, withLive, withoutLive, moveShown } = extract(
+const { moveTile, sanitize, DEFAULT_ROWS, withLive, withoutLive, moveShown, botUnderChart } = extract(
   'src/components/Terminal/useBoardLayout.js',
   "const KEY = 'terminal.board.v1';",
   'export default function useBoardLayout',
-  ['moveTile', 'sanitize', 'DEFAULT_ROWS', 'withLive', 'withoutLive', 'moveShown'],
+  ['moveTile', 'sanitize', 'DEFAULT_ROWS', 'withLive', 'withoutLive', 'moveShown', 'botUnderChart'],
 );
 
 const ROWS = [['chart'], ['chain', 'moves'], ['surface', 'depth'], ['portfolio']];
@@ -67,4 +67,13 @@ test('a saved layout drops unknown tiles and duplicates and adds new tiles at th
   const all = clean.flat().sort();
   assert.deepEqual(all, DEFAULT_ROWS.flat().sort(), 'every tile exactly once');
   assert.equal(sanitize('nope'), null);
+});
+
+test('the paper bot sits right under the chart, also in a layout saved with it at the bottom', () => {
+  assert.deepEqual(DEFAULT_ROWS.slice(0, 2), [['chart'], ['bot']]);
+  const old = sanitize([['chart'], ['chain', 'moves'], ['portfolio']]);          // saved before the bot existed
+  assert.ok(old.findIndex((row) => row.includes('bot')) > 2, 'a new tile lands after the saved rows first');
+  const fixed = botUnderChart(old);
+  assert.deepEqual(fixed.slice(0, 3), [['chart'], ['bot'], ['chain', 'moves']]);
+  assert.deepEqual(fixed.flat().sort(), old.flat().sort(), 'nothing lost or doubled');
 });

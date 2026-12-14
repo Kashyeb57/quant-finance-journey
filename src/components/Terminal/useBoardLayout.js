@@ -16,13 +16,20 @@ const KEY = 'terminal.board.v1';
 export const FULL_ROWS = ['chart', 'portfolio', 'bot'];
 export const DEFAULT_ROWS = [
   ['chart'],
+  ['bot'],
   ['chain', 'moves'],
   ['surface', 'depth', 'pnl'],
   ['sats', 'regime', 'breadth'],
   ['equity', 'sharpe', 'vol', 'positions'],
   ['portfolio'],
-  ['bot'],
 ];
+// Owner, 2026-12-13: the paper bot sits right under the chart. A layout saved before then gets it moved there once.
+const LAYOUT_V = 2;
+export function botUnderChart(rows) {
+  const out = rows.filter((row) => !row.includes('bot'));
+  out.splice(out.findIndex((row) => row.includes('chart')) + 1, 0, ['bot']);
+  return out;
+}
 // The owner's live-options tile: on the board only while his PC bridge runs.
 const LIVE = 'live';
 const ALL = [...DEFAULT_ROWS.flat(), LIVE];
@@ -113,7 +120,7 @@ export default function useBoardLayout(showLive = false) {
     try {
       const saved = JSON.parse(window.localStorage.getItem(KEY) || 'null');
       const clean = saved && sanitize(saved.rows);
-      if (clean) setRows(clean);
+      if (clean) setRows(saved.v === LAYOUT_V ? clean : botUnderChart(clean));
       if (saved && saved.closed && typeof saved.closed === 'object') setClosed(saved.closed);
     } catch (_) { /* defaults */ }
     setLoaded(true);
@@ -122,7 +129,7 @@ export default function useBoardLayout(showLive = false) {
   useEffect(() => {
     if (!loaded) return;
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ rows, closed }));
+      window.localStorage.setItem(KEY, JSON.stringify({ v: LAYOUT_V, rows, closed }));
     } catch (_) { /* not remembered, still works */ }
   }, [rows, closed, loaded]);
 
