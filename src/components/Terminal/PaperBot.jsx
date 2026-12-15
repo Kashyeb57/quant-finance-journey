@@ -15,9 +15,9 @@ import styles from './styles.module.css';
 
 const POLL_MS = 15000;
 const SLEEVES = [
-  { id: 'stock', name: 'Stock', what: 'SPY + MU shares, $10,000 a trade, 8:30 AM-2:55 PM CT' },
-  { id: 'spy_opt', name: 'SPY options', what: '2 at-the-money same-day calls / puts, 8:35 AM-2:20 PM CT' },
-  { id: 'mu_opt', name: 'MU options', what: '2 at-the-money nearest-expiry calls / puts, 8:35 AM-2:20 PM CT' },
+  { id: 'stock', name: 'Stock', what: 'SPY + MU, 1 share a trade, 8:30 AM-2:55 PM CT' },
+  { id: 'spy_opt', name: 'SPY options', what: '1 at-the-money same-day call / put a trade, 8:35 AM-2:20 PM CT' },
+  { id: 'mu_opt', name: 'MU options', what: '1 at-the-money nearest-expiry call / put a trade, 8:35 AM-2:20 PM CT' },
 ];
 const SLEEVE_NAME = Object.fromEntries(SLEEVES.map((s) => [s.id, s.name]));
 
@@ -35,7 +35,7 @@ function Gamma({ sym, musd, at }) {
   return g ? `${g.level} · ${g.pct}/100` : `${musd}M`;
 }
 
-// Closed trades of one kind (stock or options), newest first.
+// Closed trades of one sleeve, newest first.
 function Trades({ title, list }) {
   return (
     <div className={`${styles.pfTableWrap} ${styles.botAll}`}>
@@ -285,7 +285,8 @@ export default function PaperBot() {
       )}
 
       {r && <Trades title="Stock trades" list={closed.filter((t) => t.sleeve === 'stock')} />}
-      {r && <Trades title="Options trades" list={closed.filter((t) => t.sleeve !== 'stock')} />}
+      {r && <Trades title="SPY options trades" list={closed.filter((t) => t.sleeve === 'spy_opt')} />}
+      {r && <Trades title="MU options trades" list={closed.filter((t) => t.sleeve === 'mu_opt')} />}
 
       {r && (
         <div className={styles.botLog}>
