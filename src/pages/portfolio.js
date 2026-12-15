@@ -3,7 +3,7 @@ import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
 import PageHeader from '@site/src/components/PageHeader';
 import {Bone, Skeleton} from '@site/src/components/Skeleton';
-import {fmtPrice, isCrypto, fetchSnapshot} from '@site/src/components/Terminal/marketData';
+import {fmtPrice, isCrypto, fetchSnapshot, pacer} from '@site/src/components/Terminal/marketData';
 import {SECTIONS} from '@site/src/components/Terminal/tickers';
 import {getBars, getLedger, placeOrder, cancelOrder, getNotes, saveNote} from '@site/src/lib/market';
 import styles from './portfolio.module.css';
@@ -491,8 +491,10 @@ function Content() {
 
   useEffect(() => {
     let cancelled = false;
-    async function pull() {
-      if (document.visibilityState === 'hidden') return;
+    // Market-hours pace (pacer in marketData.js): every 30 s from 8:20 AM CT to the close, slower otherwise.
+    const due = pacer(POLL_MS);
+    async function pull(force = false) {
+      if (!due(force)) return;
       try {
         const d = await getLedger();
         if (cancelled) return;
@@ -502,9 +504,9 @@ function Content() {
         if (!cancelled) setState((s) => (s.status === 'ok' ? s : {status: 'idle'}));
       }
     }
-    pullRef.current = pull;
-    pull();
-    const timer = setInterval(pull, POLL_MS);
+    pullRef.current = () => pull(true); // after an order or a cancel: refresh now
+    pull(true);
+    const timer = setInterval(() => pull(), POLL_MS);
     const onVis = () => { if (document.visibilityState === 'visible') pull(); };
     document.addEventListener('visibilitychange', onVis);
     return () => { cancelled = true; clearInterval(timer); document.removeEventListener('visibilitychange', onVis); };
@@ -521,8 +523,11 @@ function Content() {
     if (!symbolsKey) return undefined;
     const syms = symbolsKey.split(',').filter(Boolean);
     let cancelled = false;
+    // One Worker request per symbol: every 5 s from 8:20 AM CT to the close, once a minute around
+    // the session and every 5 minutes otherwise, so a page left open overnight stays cheap.
+    const due = pacer(5000);
     async function tick() {
-      if (document.visibilityState === 'hidden') return;
+      if (!due()) return;
       const quotes = await Promise.all(syms.map(async (sym) => {
         try {
           const s = await fetchSnapshot(sym);

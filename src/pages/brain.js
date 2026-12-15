@@ -7,6 +7,7 @@ import {isSatsEvaluation} from '@site/src/components/Brain/satsReport.mjs';
 import SatsLearningEvidence from '@site/src/components/Brain/SatsLearningEvidence';
 import {isSatsLearningEvaluation} from '@site/src/components/Brain/satsLearningReport.mjs';
 import {getBrainStatus, getLocalBrainStatus, setBrainEnabled} from '@site/src/lib/brain';
+import {pacer} from '@site/src/components/Terminal/marketData';
 import styles from './brain.module.css';
 
 // The one stock this experiment models (Micron; SPY until 2026-09-24). The buy cap
@@ -84,8 +85,11 @@ export default function Brain() {
     if (source === 'file') return undefined;
     let active = true;
     let controller;
-    async function load() {
-      if (document.hidden) return;
+    // The website backend counts against the Worker's daily limit, so it follows the market-hours pace;
+    // the local runner costs nothing and keeps its 15 s poll.
+    const due = source === 'local' ? null : pacer(15000);
+    async function load(force = false) {
+      if (due ? !due(force) : document.hidden) return;
       controller?.abort();
       const mine = new AbortController();
       controller = mine;
@@ -103,8 +107,8 @@ export default function Brain() {
           : 'The website backend is not answering right now. Showing the last data received, if any.');
       } finally { clearTimeout(timeout); }
     }
-    load();
-    const timer = setInterval(load, 15000);
+    load(true);
+    const timer = setInterval(() => load(), 15000);
     const onVisible = () => { if (!document.hidden) load(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { active = false; controller?.abort(); clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
