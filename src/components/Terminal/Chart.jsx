@@ -9,6 +9,7 @@ import usePolling from '../../lib/usePolling';
 import styles from './styles.module.css';
 import GexProfile from './GexProfile';
 import TradeLevels from './TradeLevels';
+import SupplyDemand from './SupplyDemand';
 import { ChartSkeleton } from './Skeletons';
 import { OVERLAY_LABEL, lastClosedTime, requestOverlay, createOverlay, ema } from './chartOverlay.mjs';
 import { computeStudies, createStudies, ultimateOsc } from './tvStudies.mjs';
@@ -166,6 +167,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
   const [gexExp, setGexExp] = useState('day');    // expiry bucket: day | week | 15d | 30d
   const [showGex, setShowGex] = useState(false);
   const [showLevels, setShowLevels] = useState(true); // the newest SATS trade's ENTRY / SL / TP1-3 lines
+  const [showSd, setShowSd] = useState(false);         // higher-timeframe supply / demand zones, remembered per browser
   const [trade, setTrade] = useState(null);           // those levels, from the overlay server
   const [gexSym, setGexSym] = useState('SPY');    // GEX instrument: '' = follow chart, else an index ETF
   const [gexErr, setGexErr] = useState(false);    // fetch failed / no options — distinct from "loading"
@@ -510,6 +512,13 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
   });
   const overlayOn = overlayWanted && !isCrypto(ticker);
   useEffect(() => {
+    try { setShowSd(window.localStorage.getItem('terminal.sd') === '1'); } catch (_) { /* stays off */ }
+  }, []);
+  const toggleSd = () => setShowSd((v) => {
+    try { window.localStorage.setItem('terminal.sd', v ? '0' : '1'); } catch (_) { /* not remembered */ }
+    return !v;
+  });
+  useEffect(() => {
     const chart = chartRef.current;
     const mine = barsKey.startsWith(`${ticker}|${timeframe}|`); // not the previous symbol's bars
     if (!overlayOn || !chart || !libRef.current || !seriesRef.current || !barsRef.current || !mine) {
@@ -799,6 +808,14 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
         >
           SL / TP
         </button>
+        <button
+          className={`${styles.tfBtn} ${styles.gexBtn} ${showSd ? styles.tfBtnActive : ''}`}
+          onClick={toggleSd}
+          aria-pressed={showSd}
+          title="Supply and demand zones from the 15m, 1H, 4H and daily candles (only those above this chart's timeframe). Drawing only."
+        >
+          S/D
+        </button>
         {!isCrypto(ticker) && (
           <button
             className={`${styles.tfBtn} ${styles.gexBtn} ${overlayOn ? styles.tfBtnActive : ''}`}
@@ -924,6 +941,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
         </div>
       )}
       <TradeLevels seriesRef={seriesRef} lastBarRef={lastBarRef} trade={overlayOn && showLevels ? trade : null} ticker={ticker} tfSec={cryptoGran(timeframe)} />
+      <SupplyDemand seriesRef={seriesRef} ticker={ticker} tfSec={cryptoGran(timeframe)} on={showSd} />
       <div ref={wrapRef} className={styles.chartWrap} />
       </div>
     </div>
