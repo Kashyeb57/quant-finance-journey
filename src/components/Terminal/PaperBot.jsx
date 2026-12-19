@@ -16,8 +16,7 @@ import styles from './styles.module.css';
 const POLL_MS = 15000;
 const SLEEVES = [
   { id: 'stock', name: 'Stock', what: 'SPY + MU, 1 share a trade, 8:30 AM-2:55 PM CT' },
-  { id: 'spy_opt', name: 'SPY options', what: '1 at-the-money same-day call / put a trade, take profit +$150, 8:35 AM-2:20 PM CT' },
-  { id: 'mu_opt', name: 'MU options', what: '1 at-the-money nearest-expiry call / put a trade, take profit +$300, 8:35 AM-2:20 PM CT' },
+  { id: 'mu_opt', name: 'MU options', what: '1 at-the-money nearest-expiry call / put a trade, take profit +$300, 8:30 AM-2:20 PM CT' },
 ];
 const SLEEVE_NAME = Object.fromEntries(SLEEVES.map((s) => [s.id, s.name]));
 
@@ -285,7 +284,6 @@ export default function PaperBot() {
       )}
 
       {r && <Trades title="Stock trades" list={closed.filter((t) => t.sleeve === 'stock')} />}
-      {r && <Trades title="SPY options trades" list={closed.filter((t) => t.sleeve === 'spy_opt')} />}
       {r && <Trades title="MU options trades" list={closed.filter((t) => t.sleeve === 'mu_opt')} />}
 
       {r && (
@@ -306,8 +304,9 @@ export default function PaperBot() {
       )}
 
       <div className={styles.pfFoot}>
-        Paper money only. Rule: SATS flip on 3-minute bars kept by a SuperSmoother turn; exit when a 3-minute candle closes past the 1 ATR stop (a wick does not count), when SATS
-        flips against the trade (grey FLAT or opposite triangle), when an option is up $150 a contract (SPY) or $300 (MU), after 30 minutes, or by 2:55 PM CT (options by 2:20 PM CT). The research found no proven edge for it, so this is a
+        Paper money only. Rule: enter on the two-colour SATS-SS triangle on 5-minute candles (SATS flip kept by a SuperSmoother turn and an Ultimate Smoother turn); exit when a
+        3-minute candle closes past the 1 ATR stop (a wick does not count), when SATS flips against the trade on 3-minute candles (grey FLAT or opposite triangle), when an MU option is
+        up $300 a contract, after 30 minutes, or by 2:55 PM CT (options by 2:20 PM CT). The research found no proven edge for it, so this is a
         live test, not a money maker. Each sleeve starts off; switching one off stops new trades only.
         {d.seen_at && <> · report {clock(d.seen_at)}</>}
       </div>
