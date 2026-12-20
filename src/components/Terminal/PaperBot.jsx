@@ -305,7 +305,7 @@ export default function PaperBot() {
 
       <div className={styles.pfFoot}>
         Paper money only. Rule: enter on the two-colour SATS-SS triangle on 5-minute candles (SATS flip kept by a SuperSmoother turn and an Ultimate Smoother turn); exit when a
-        3-minute candle closes past the 1 ATR stop (a wick does not count), when SATS flips against the trade on 3-minute candles (grey FLAT or opposite triangle), or by
+        5-minute candle closes past the 1 ATR stop (a wick does not count), when the 5-minute SATS line flips against the trade (grey FLAT or opposite triangle), or by
         2:55 PM CT (options by 2:20 PM CT). No time limit and no take profit: a trade stays in while the trend holds. The research found no proven edge for it, so this is a
         live test, not a money maker. Each sleeve starts off; switching one off stops new trades only.
         {d.seen_at && <> · report {clock(d.seen_at)}</>}
