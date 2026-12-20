@@ -263,10 +263,17 @@ async function handleBars(request, env, url) {
     sort: 'asc',
   });
 
-  const out = await alpaca(`/${symbol}/bars?${qs}`, env);
-  if (!out.ok) return json(request, { error: out.error }, out.status);
+  // Alpaca pages well below `limit` (MU 1Hour: 210 + 64), so follow the token. Capped at 5 subrequests.
+  const raw = [];
+  for (let page = 0; page < 5; page++) {
+    const out = await alpaca(`/${symbol}/bars?${qs}`, env);
+    if (!out.ok) return json(request, { error: out.error }, out.status);
+    raw.push(...(out.data.bars || []));
+    if (!out.data.next_page_token) break;
+    qs.set('page_token', out.data.next_page_token);
+  }
 
-  const bars = (out.data.bars || []).map((b) => ({
+  const bars = raw.map((b) => ({
     time: Math.floor(new Date(b.t).getTime() / 1000),
     open: b.o, high: b.h, low: b.l, close: b.c, volume: b.v,
   }));

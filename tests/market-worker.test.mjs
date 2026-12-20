@@ -72,6 +72,19 @@ test('an upstream error that echoes the credentials is redacted', async () => {
   assert.ok(text.includes('[redacted]'), text);
 });
 
+// Alpaca split MU 1Hour into 210 + 64 bars even with limit=1000; reading only
+// page one left the 1H chart stuck on Dec 9.
+test('bars follow next_page_token so the chart reaches the latest candle', async () => {
+  const bar = (t) => ({ t, o: 1, h: 1, l: 1, c: 1, v: 1 });
+  upstream = (href) => (new URL(href).searchParams.get('page_token') === 'p2'
+    ? { body: JSON.stringify({ bars: [bar('2026-12-18T21:00:00Z')], next_page_token: null }) }
+    : { body: JSON.stringify({ bars: [bar('2026-12-09T19:00:00Z')], next_page_token: 'p2' }) });
+  const res = await call('/_m/bars?symbol=MU&tf=1Hour');
+  const { bars } = await res.json();
+  assert.equal(calls.length, 2);
+  assert.deepEqual(bars.map((b) => new Date(b.time * 1000).toISOString()), ['2026-12-09T19:00:00.000Z', '2026-12-18T21:00:00.000Z']);
+});
+
 test('the WebSocket stream refuses a foreign Origin', async () => {
   const res = await call('/_m/stream?symbol=AAPL', { headers: { Upgrade: 'websocket', Origin: 'https://evil.example.com' } });
   assert.equal(res.status, 403);
