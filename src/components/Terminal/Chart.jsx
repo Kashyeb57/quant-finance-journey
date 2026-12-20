@@ -10,6 +10,7 @@ import styles from './styles.module.css';
 import GexProfile from './GexProfile';
 import TradeLevels from './TradeLevels';
 import SupplyDemand from './SupplyDemand';
+import NoiseArea from './NoiseArea';
 import { ChartSkeleton } from './Skeletons';
 import { OVERLAY_LABEL, lastClosedTime, requestOverlay, createOverlay, ema } from './chartOverlay.mjs';
 import { computeStudies, createStudies, ultimateOsc } from './tvStudies.mjs';
@@ -942,6 +943,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
       )}
       <TradeLevels seriesRef={seriesRef} lastBarRef={lastBarRef} trade={overlayOn && showLevels ? trade : null} ticker={ticker} tfSec={cryptoGran(timeframe)} />
       <SupplyDemand seriesRef={seriesRef} ticker={ticker} tfSec={cryptoGran(timeframe)} on={showSd} />
+      <NoiseArea seriesRef={seriesRef} ticker={ticker} tfSec={cryptoGran(timeframe)} on={!isCrypto(ticker)} />
       <div ref={wrapRef} className={styles.chartWrap} />
       </div>
     </div>
