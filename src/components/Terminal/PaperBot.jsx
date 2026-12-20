@@ -16,7 +16,7 @@ import styles from './styles.module.css';
 const POLL_MS = 15000;
 const SLEEVES = [
   { id: 'stock', name: 'Stock', what: 'SPY + MU, 1 share a trade, 8:30 AM-2:55 PM CT' },
-  { id: 'mu_opt', name: 'MU options', what: '1 at-the-money nearest-expiry call / put a trade, take profit +$300, 8:30 AM-2:20 PM CT' },
+  { id: 'mu_opt', name: 'MU options', what: '1 at-the-money nearest-expiry call / put a trade, 8:30 AM-2:20 PM CT' },
 ];
 const SLEEVE_NAME = Object.fromEntries(SLEEVES.map((s) => [s.id, s.name]));
 
@@ -305,8 +305,8 @@ export default function PaperBot() {
 
       <div className={styles.pfFoot}>
         Paper money only. Rule: enter on the two-colour SATS-SS triangle on 5-minute candles (SATS flip kept by a SuperSmoother turn and an Ultimate Smoother turn); exit when a
-        3-minute candle closes past the 1 ATR stop (a wick does not count), when SATS flips against the trade on 3-minute candles (grey FLAT or opposite triangle), when an MU option is
-        up $300 a contract, after 30 minutes, or by 2:55 PM CT (options by 2:20 PM CT). The research found no proven edge for it, so this is a
+        3-minute candle closes past the 1 ATR stop (a wick does not count), when SATS flips against the trade on 3-minute candles (grey FLAT or opposite triangle), or by
+        2:55 PM CT (options by 2:20 PM CT). No time limit and no take profit: a trade stays in while the trend holds. The research found no proven edge for it, so this is a
         live test, not a money maker. Each sleeve starts off; switching one off stops new trades only.
         {d.seen_at && <> · report {clock(d.seen_at)}</>}
       </div>
