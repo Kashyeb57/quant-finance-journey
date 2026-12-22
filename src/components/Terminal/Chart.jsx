@@ -11,6 +11,7 @@ import GexProfile from './GexProfile';
 import TradeLevels from './TradeLevels';
 import SupplyDemand from './SupplyDemand';
 import NoiseArea from './NoiseArea';
+import SignalNotes from './SignalNotes';
 import { ChartSkeleton } from './Skeletons';
 import { OVERLAY_LABEL, lastClosedTime, requestOverlay, createOverlay, ema } from './chartOverlay.mjs';
 import { computeStudies, createStudies, ultimateOsc } from './tvStudies.mjs';
@@ -170,6 +171,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
   const [showLevels, setShowLevels] = useState(true); // the newest SATS trade's ENTRY / SL / TP1-3 lines
   const [showSd, setShowSd] = useState(false);         // higher-timeframe supply / demand zones, remembered per browser
   const [trade, setTrade] = useState(null);           // those levels, from the overlay server
+  const [marks, setMarks] = useState({});             // { of: 'MU|5Min', list }: the overlay's signals, for SignalNotes
   const [gexSym, setGexSym] = useState('SPY');    // GEX instrument: '' = follow chart, else an index ETF
   const [gexErr, setGexErr] = useState(false);    // fetch failed / no options — distinct from "loading"
   const gexLinesRef = useRef({});
@@ -542,6 +544,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
         overlayRef.current.set(studies ? { ...r, ...ultimateOsc(barsRef.current.filter((b) => b.time + gran <= Date.now() / 1000), gran) } : r);
         setOverlayStatus(r.status);
         setTrade(r.trade || null);
+        setMarks({ of: `${ticker}|${timeframe}`, list: r.markers });
         // The server's copy of the candles can be a few seconds behind the chart's.
         if (r.last < want && tries > 0) timer = setTimeout(() => load(tries - 1), 4000);
       })
@@ -944,6 +947,7 @@ function Chart({ ticker, timeframe, setTimeframe, onStatus, fsTargetRef, studies
       <TradeLevels seriesRef={seriesRef} lastBarRef={lastBarRef} trade={overlayOn && showLevels ? trade : null} ticker={ticker} tfSec={cryptoGran(timeframe)} />
       <SupplyDemand seriesRef={seriesRef} ticker={ticker} tfSec={cryptoGran(timeframe)} on={showSd} />
       <NoiseArea seriesRef={seriesRef} ticker={ticker} tfSec={cryptoGran(timeframe)} on={!isCrypto(ticker)} />
+      <SignalNotes overlayRef={overlayRef} marks={marks.list} on={overlayOn && ticker === 'MU' && timeframe === '5Min' && marks.of === 'MU|5Min'} />
       <div ref={wrapRef} className={styles.chartWrap} />
       </div>
     </div>

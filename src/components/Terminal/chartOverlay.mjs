@@ -96,13 +96,14 @@ export function canvasLayer(draw, zOrder) {
   };
 }
 
-/** Solid triangle under a buy bar or over a sell bar, with its label. */
+/** Solid triangle under a buy bar or over a sell bar, with its label and any notes ([text, color] lines by time). */
 function triangleLayer() {
   let marks = [];
+  let notes = new Map();
   const SIZE = 13;
   const GAP = 7;
+  const FACE = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const layer = canvasLayer((c, series, ts) => {
-    c.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     c.textAlign = 'center';
     for (const m of marks) {
       const x = ts.timeToCoordinate(m.time);
@@ -122,14 +123,27 @@ function triangleLayer() {
         c.fillStyle = color;
         c.fill();
       }
+      c.textBaseline = up ? 'top' : 'bottom';
       if (m.text) {
+        c.font = `600 11px ${FACE}`;
         c.fillStyle = left;
-        c.textBaseline = up ? 'top' : 'bottom';
         c.fillText(m.text, x, up ? base + 3 : base - 3);
       }
+      const lines = notes.get(m.time) || [];
+      c.font = `500 10px ${FACE}`;
+      lines.forEach(([text, color], i) => {
+        const away = 17 + 12 * (up ? i : lines.length - 1 - i); // same reading order above and below the bar
+        c.fillStyle = color;
+        const edge = ts.width() - c.measureText(text).width / 2 - 4; // the newest triangle sits by the price scale
+        c.fillText(text, Math.min(x, edge), up ? base + away : base - away);
+      });
     }
   }, 'top');
-  return { layer, set(list) { marks = list; layer.refresh(); } };
+  return {
+    layer,
+    set(list) { marks = list; layer.refresh(); },
+    note(map) { if (map !== notes) { notes = map; layer.refresh(); } },
+  };
 }
 
 /** One-pixel lines from zero to the value, under the lower line (like TradingView's thin histogram). */
@@ -187,6 +201,7 @@ export function createOverlay(LC, chart, candles) {
       marks.setMarkers(parts.plain);
       triangles.set(parts.triangles);
     },
+    note: triangles.note,
     remove() {
       try {
         marks.detach();

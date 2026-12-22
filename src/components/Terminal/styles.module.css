@@ -561,6 +561,10 @@
   position: absolute;
   inset: 0;
 }
+/* The site's table style (overflow: auto) gave the chart's own table a scrollbar, which hid the newest candles' last 12 px. */
+.chartWrap table {
+  overflow: hidden;
+}
 .chartMsg {
   position: absolute;
   inset: 0;
